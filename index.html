@@ -1,0 +1,1278 @@
+<meta charset="utf-8">
+<title>BMW Gauge Demo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+
+:root{--bg:#0f1115;--card:#181b21;--line:#262a33;--fg:#e8eaee;--mut:#8b919c;--acc:#3d8bfd;--ok:#2fbf71;--bad:#ff5d5d;--oled:#ffd21f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:820px;margin:0 auto;padding:16px 14px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:20px;font-weight:650;margin:0;letter-spacing:.2px}
+h1 span{color:var(--acc)}
+.sub{color:var(--mut);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+nav{display:flex;gap:4px;margin:16px 0;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
+nav button{flex:1;white-space:nowrap;border:0;background:none;color:var(--mut);padding:8px 12px;border-radius:9px;font-weight:550}
+nav button.on{background:var(--acc);color:#fff}
+button,select,input,textarea{font:inherit;color:var(--fg)}
+button{cursor:pointer;background:#232833;border:1px solid var(--line);border-radius:9px;padding:7px 12px}
+button:hover{border-color:var(--acc)}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+select,input[type=text],input[type=number],input:not([type]){background:#11141a;border:1px solid var(--line);border-radius:9px;padding:7px 10px}
+select:focus,input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.t{display:block;font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px}
+canvas{width:100%;image-rendering:pixelated;background:#000;border-radius:10px;display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.cell{background:#11141a;border:1px solid var(--line);border-radius:11px;padding:9px 10px;position:relative}
+.cell .l{font-size:12.5px;color:var(--mut);padding-right:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.val{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
+.u{font-size:12.5px;color:var(--mut)}
+.cell button{position:absolute;top:6px;right:6px;padding:0 6px;font-size:11px;border-radius:6px;color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.srow{display:grid;grid-template-columns:3.6em minmax(0,1fr) repeat(3,40px) auto;gap:8px;align-items:center;margin:8px 0}
+.srow select{width:100%}.srow .n{text-align:right;color:var(--mut,#9aa)}
+.kv{display:grid;grid-template-columns:1fr minmax(140px,220px);gap:10px 12px;align-items:center}
+.kv input,.kv select{width:100%}
+.kv input[role=switch]{-webkit-appearance:none;appearance:none;width:44px;height:26px;margin:0;justify-self:end;border-radius:13px;background:#3a404c;position:relative;cursor:pointer;transition:background .15s}
+.kv input[role=switch]::before{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.kv input[role=switch]:checked{background:var(--acc)}.kv input[role=switch]:checked::before{transform:translateX(18px)}
+#conout{height:280px;overflow:auto;white-space:pre-wrap;background:#0a0c10;border:1px solid var(--line);border-radius:10px;padding:10px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.clock{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;margin-left:auto}
+.raw{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--mut);word-break:break-all}
+.err{color:var(--bad)}.okc{color:var(--ok)}
+.hide{display:none}
+textarea{width:100%;height:440px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:#0a0c10;border:1px solid var(--line);border-radius:10px;padding:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:8px 6px;border-bottom:1px solid var(--line)}
+a{color:var(--acc)}
+.bar{height:6px;background:#11141a;border-radius:6px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--acc)}
+small{color:var(--mut);display:block;margin-top:8px;font-size:12.5px}
+
+/* ---- symulator (reszta stylu pochodzi ze strony wskaznika) ---- */
+:root{color-scheme:dark}
+.wrap{max-width:900px;padding-block:16px 40px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+.simhead{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.simhead h1{font-size:24px}
+.lay{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.bezel{background:#000;border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:inset 0 0 30px rgba(0,0,0,.9)}
+#simOled{background:#000;border:0;width:100%;max-width:100%;aspect-ratio:128/38;height:auto;border-radius:0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ctl label{display:flex;gap:8px;align-items:center;font-size:14px}
+#btnHw{position:relative;overflow:hidden;min-width:180px;padding:11px 16px;font-weight:600;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#btnHw .fill{position:absolute;left:0;bottom:0;height:4px;background:var(--acc);width:0}
+#seek{flex:1;min-width:160px;accent-color:var(--acc)}
+.clock{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;min-width:6ch}
+.note{font-size:13px;color:var(--mut);line-height:1.5}
+.phone{margin-top:24px;padding:18px;border-radius:22px}
+</style>
+<div class="wrap">
+ <div class="simhead">
+  <h1><span style="color:var(--acc)">BMW</span> Gauge · simulator</h1>
+  <div class="note">The ESP32 firmware running in the browser on real DS2 frames from recorded logs.
+  The screen is drawn with the same U8g2 fonts as the OLED (128×64 or 256×64).</div>
+ </div>
+
+ <div class="box"><span class="t">Gauge</span>
+  <div class="lay">
+   <div class="bezel"><canvas id="simOled" width="512" height="152" aria-label="OLED screen preview"></canvas></div>
+   <div class="ctl">
+    <button id="btnHw" type="button" class="pri">Button<span class="fill"></span></button>
+    <span class="note">1× next, 2× back, 3× change grid, hold = pick parameter / OK, 5× menu.</span> <b id="simMode"></b>
+   </div>
+  </div>
+ </div>
+
+ <div class="box"><span class="t">Log playback</span>
+  <div class="lay">
+   <div class="ctl">
+    <button id="play" type="button">&#10074;&#10074; Pause</button>
+    <label for="speed">Speed <select id="speed"><option value="1">×1</option><option value="5">×5</option><option value="20">×20</option></select></label>
+    <span class="clock" id="clock">--:--:--</span>
+   </div>
+   <div class="ctl"><input id="seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Position in log"></div>
+   <div class="ctl"><label for="drive">Log <select id="drive"></select></label></div>
+  </div>
+ </div>
+
+ <div class="box"><span class="t">Tests</span>
+  <div class="lay">
+   <div class="ctl">
+    <label for="tNoSig"><input id="tNoSig" type="checkbox"> No signal (cable, ignition)</label>
+    <label for="tHot"><input id="tHot" type="checkbox"> Coolant 115 °C</label>
+    <label for="tVolt"><input id="tVolt" type="checkbox"> Voltage 11.0 V</label>
+   </div>
+   <div class="ctl">
+    <label for="oledSize">Screen <select id="oledSize">
+     <option value="128">128×64 SSD1309 2.42"</option><option value="256">256×64 SSD1322</option></select></label>
+    <label for="oledCol">OLED colour <select id="oledCol">
+     <option value="#ff7a1a">Orange</option><option value="#ffcf1f">Yellow</option><option value="#eef4ff">White</option>
+     <option value="#46b4ff">Blue</option><option value="#4dff88">Green</option></select></label>
+   </div>
+   <div class="note">The shift light (big pulsing SHIFT) shows from 6000 rpm (flashPoint in Config). To see it at speed ×1 around 20:16,
+   change "flashPoint": 6000 to 3500 in the Config tab below and save. A log starts by itself when the engine runs (autoLogPoint).</div>
+  </div>
+ </div>
+
+ <div class="box phone"><span class="t">Phone · BMW-GAUGE network · 192.168.4.1</span>
+
+<header><h1><span>BMW</span> Gauge</h1><div class="pill"><i class="dot" id="dot"></i><span id="st">Connecting…</span></div></header>
+<nav>
+ <button class="on" data-tab="live">Live</button>
+ <button data-tab="scr">Screen</button>
+ <button data-tab="cfgt">Config</button>
+ <button data-tab="logs">Logs</button>
+ <button data-tab="set">Settings</button>
+ <button data-tab="con">Console</button>
+</nav>
+
+<section id="live">
+ <div class="box"><span class="t" id="ores">OLED</span>
+  <canvas id="oled" width="1024" height="256"></canvas>
+  <div class="row">
+   <button onclick="cmd('btn 1')">1× next</button><button onclick="cmd('btn 2')">2× back</button><button onclick="cmd('btn 3')">3× grid</button>
+   <button onclick="cmd('btn long')">Hold</button><button onclick="cmd('btn 5')">5× menu</button>
+   <span id="scrn" class="sub"></span></div>
+ </div>
+ <div class="box hide" id="demobox"><span class="t" id="dname">Demo playback</span>
+  <div class="row"><button class="pri" id="dplay" onclick="cmd('demo toggle').then(poll1)" style="min-width:96px">Pause</button>
+   <label for="dspd">Speed</label><select id="dspd" onchange="cmd('demo speed '+this.value).then(poll1)">
+    <option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option><option value="20">×20</option></select>
+   <span class="clock" id="dtime">0:00 / 0:00</span></div>
+  <input type="range" id="dseek" min="0" max="100" step="1" value="0" style="width:100%;accent-color:var(--acc)"
+   oninput="seeking=true;$('dtime').textContent=mmss(this.value)+' / '+mmss(this.max)"
+   onchange="cmd('demo seek '+this.value).then(()=>{seeking=false;poll1()})" aria-label="Position in log">
+  <small>Demo mode feeds the gauge frames from a recorded log instead of the DME. Turn it off in Settings.</small>
+ </div>
+ <div class="box"><span class="t">Data</span><div class="grid" id="vals"></div></div>
+ <div class="raw" id="raw"></div>
+</section>
+
+<section id="scr" class="hide">
+ <div class="box"><span class="t">Parameters on screen</span>
+  <div class="srow"><label for="grid" class="n">Grid</label><select id="grid">
+   <option value="1">1 parameter</option><option value="2">2 rows</option></select></div>
+  <div id="slist"></div>
+  <div class="row"><button onclick="addScr()">+ Add</button><button class="pri" onclick="saveScr()">Save</button><span id="smsg"></span></div>
+  <small>After saving, the screen shows the list from the start: with 2 rows, 1. = top, 2. = bottom.
+  The 1×/2× button moves the list by one. On the gauge itself: hold, pick the top (1×/2×) and confirm
+  by holding, then the same for the bottom; 3× leaves a field unchanged.</small>
+ </div>
+</section>
+
+<section id="cfgt" class="hide">
+ <div class="box"><span class="t">config.json</span>
+  <textarea id="cfgtxt" spellcheck="false" aria-label="config.json"></textarea>
+  <div class="row"><button class="pri" onclick="saveCfg()">Save and load</button><button onclick="loadTxt()">Load from device</button>
+   <button onclick="defCfg()">Restore default</button><span id="cmsg"></span></div>
+  <small>Fields: header, alias, unit, offset, length (1/2/4), mul, add, expr, x, y, z, dec, min, max, hidden, noLog,
+  flashPoint, warningPoint, warningString, autoLogPoint, resetTime, avgLen, lutTable. In expr: {Name}, x y z,
+  + - * / % &lt; &gt; == && || ! ?:, clip min max abs map signed sqrt round, avg fuelAvg trip delta lutTable runTime('name', ...).
+  An invalid file is not saved. The default file is for the MS41 DME; other DMEs need their own byte positions.</small>
+ </div>
+</section>
+
+<section id="logs" class="hide">
+ <div class="box"><span class="t">Drive logs</span>
+  <div class="row"><button class="pri" onclick="cmd('log start').then(loadLogs)">Start</button><button onclick="cmd('log stop').then(loadLogs)">Stop</button>
+   <button onclick="loadLogs()">Refresh</button><button onclick="delSel()">Delete selected</button><span id="lstat" class="sub"></span></div>
+  <div class="bar"><i id="lbar" style="width:0"></i></div>
+  <table id="ltab"></table>
+  <small>A log starts by itself when a parameter exceeds autoLogPoint (default: RPM &gt; 400) and ends 10 s after
+  the ignition is switched off. The CSV is computed with the current config.json and includes a raw-bytes column. When space runs out, the oldest logs are deleted.</small>
+ </div>
+</section>
+
+<section id="set" class="hide">
+ <div class="box"><span class="t">Settings</span><div class="kv" id="kv"></div>
+  <div class="row"><button class="pri" onclick="saveSet()">Save</button><button onclick="cmd('reboot')">Restart</button><span id="kmsg"></span></div>
+  <small>WiFi and password changes take effect after a restart. Home network: the gauge joins it and keeps its own BMW-GAUGE network.
+  Address on both: http://gauge.local (iPhone, Mac; on Android use the IP address from the WIFI menu).</small></div>
+</section>
+
+<section id="con" class="hide">
+ <div class="box"><span class="t">Console</span><div id="conout"></div>
+  <form class="row" onsubmit="send(event)"><input id="cin" style="flex:1" autocomplete="off" autocapitalize="off" placeholder="help"><button class="pri">Send</button></form></div>
+</section>
+
+ </div>
+ <div class="note" id="src"></div>
+ <div class="box" id="csvBox" hidden><span class="t">CSV: <span id="csvName"></span></span>
+  <textarea id="csvText" readonly aria-label="Log CSV" style="height:300px"></textarea>
+  <div class="ctl"><button id="csvClose" type="button">Close</button><span class="note">Downloads are blocked in the demo; on the ESP32 the CSV link downloads the file.</span></div>
+ </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+// ================= fonty U8g2 (te same bajty co w firmware) =================
+const FONT_B64 = {"visitor1": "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", "visitor2": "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", "visitor3": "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", "visitor4": "yAAFBwUGBAYGFCwA8BQAFAACKQSWEI8gBgBAEAchCYRCEAUwEAIiCwxBFgYEBPEjBCMtlEIQJ4QQASFABIQAERACAkUIIQJCgAgIASIgBASKEEIEhAAREAJEQAgIACQXlEMMRwSQMEQFCYNQkDBIhQggYQgAJSmUQhAHCIhxhIAgEAKCQAgIAiFgBJAwRkAQCAFBIAQEgRAQBsQYQgAmF5RDDEcEkDBEBQmDVJAwCIUIIGEIACcHBEEWBSAoEIhCkCWEEQRC+B8iIIQBKROIQpAFBIQwREAI/xEEQhgBACoilEEUBwSEgCAQAoJACAgCIUQYEGOEEEEgBASBEBAEQggrEZRCEEcEkPBDUIgAEn4IACwHBEEOBSAtB4xAFAYwLgeEQBAFEC8XlEIQh4RjBJAwRgAJYwSQMEYACYMAMAyUQhAHVAzxP0YFMQuIYhAHIITw/wcyDpRCEAdQkDCIBQmDUDMPlEIQB1CQcIhxkDBIBTQOlEIQBwQM8WNUkPAHNQ6UQhAHVJAwCAUJg1Q2DpRCEAdUkDBIxRBjVDcLlEIQB1CQ8P8HOA6UQhAHVAwxhsUQY1Q5DZRCEAdUDDFGBQl/OguEQhAFEB8gQgA7CwRDDgUQHyCCADwWjEIQRoQjBIgwQoAIYwSIMEaACAM9C5RBEgdQH5CEAj4ZjEIQBgSIMEaACGMEiDBCgAgjBIgwBAA/EpRCEAdQkHCIcR+QJoCEIQBAHJRCEAdUDHEEcoSAIBACgkAICAIhIAgEMsIAQQ+UQhAHVAwxhsUQP0YAQhWUQhAHEAQyQsAQY1gMMUZBICMAQwyUQhAHVJDwPwgFRBOUQhAHEAQyQsAQ/2MUBDICAEUSlEIQB1SQMMiAGEMEkDAIBUYSlEIQB1SQMMiAGEMEkPCDAEcPlEIQB1SQcARyDDFGBUgPlEIQBwQM8WNYDPFjBEkOlEIQB1CIABL+h6AASg6UQhCHhP9BBIYYowJLKZRCEAcEDHGIgBAgAkKACAgBIiAMiDFEiBAgAkKACAgBIiAEDDFGAEwMlEIQBwSQ8P+DUE0flEIQBwQMMcZAICMMhIAgEAKCQAgIAiEgCAzxYwROIZRCEAcEDDHGgBhDCISAIBACgkAICAIhIAiIcQwxRgBPDJRCEAdUDPE/RgVQEpRCEAcQBDJCwBBjWJDwgwBRHBRDDgdUDPFHCAgCISAIhIAgEAJChQggYQgAUh+UQhAHEAQyQsAQY1iIgBAgAkKACAgBIiAEDDFGAFMOlEIQB1SQMAgFCYNUVA6UQhAHUIgAEv5/CABVDJRCEAcEDPH/Y1RWHZRCEAcEDPE/RkAIIQJCgAgIASIgBIwAEoYAAFcelEIQBwQM8UcICAIhIAiEgCAQAsJAICMMDDFGAFgrlEIQBwQMMUZACCECQoAICAEiIASMABLGCAgBIiAEiIAQIAJCiCHGCABZEZRCEAcEDPFjVIgAEn4IAFoUlEIQB1CMABLGCCBhjAASxqAAWwyIQpAFJITwPwICXBeUQhAHBJAwSgAJowSQMEoACaMEkDBdDIhCkAUghPA/QgJeDgxBFiYEiDBCQBAjBF8HlEAMB1BgBwRBFgUgYQ+UQhAHVAwxhsUQP0YAYhKUQhAHVAwxRkEgIwQMMUYFYwyUQhAHVJDwPwgFZBOUQhAHEAQyQsAQ/2MUBDICAGUSlEIQB1SQMMiAGEMEkDAIBWYSlEIQB1SQMMiAGEMEkPCDAGcPlEIQB1SQcARyDDFGBWgPlEIQBwQM8WNYDPFjBGkHhEIQBVBqDpRCEIeE/0EEhhijAmsplEIQBwQMcYiAECACQoAICAEiIAyIMUSIECACQoAICAEiIAQMMUYAbAyUQhAHBJDw/4NQbTqUQhAHVISAIBACgkAICAIhIAiEgCAQAoJACAgCISAIhIAgEAKCQAgIAiEgCISAIBACgkAICAIhBG4MlEIQB1QM8f9jBG8MlEIQB1QM8T9GBXAPlEIQB1QMMYYFCT8IAHEcFEMOB1QM8UcICAIhIAiEgCAQAkKFCCBhCAByG5RCEAdUDDGGhQgIASIgBIiAECACQsAQYwRzDpRCEAdUkDAIBQmDVHQOlEIQB1CIABL+fwgAdQyUQhAHBAzx/2NUdh2UQhAHBAzxP0ZACCECQoAICAEiIASMABKGAAB3O5RCEAcEhIAgEAKCQAgIAiEgCISAIBACgkAICAIhIAiEgCAQAoJACAgCISAIhIAgEAKCQAgIAiEgVHgrlEIQBwQMMUZACCECQoAICAEiIASMABLGCAgBIiAEiIAQIAJCiCHGCAB5HZRCEAcEDDFGQAghAkKACAgBIiAEjAAS/ocAAHoUlEIQB1CMABLGCCBhjAASxqAAexOMQhAmiCMEiDCCOEQ4hEAQA3wJhEQIBX8gAn0WjEIQBggEMUQ4hEAQIwSIMII4AgB+GJRBEgcMiDFEQAgIAiEgCISAIBBCiHF/GpRCEAdUDHGEgCAQAoJACAgCISAIDDFGBYAalEIQB1QMcYSAIBACgkAICAIhIAgMMUYFgRqUQhAHVAxxhIAgEAKCQAgIAiEgCAwxRgWNGpRCEAdUDHGEgCAQAoJACAgCISAIDDFGBY4alEIQB1QMcYSAIBACgkAICAIhIAgMMUYFjxqUQhAHVAxxhIAgEAKCQAgIAiEgCAwxRgWQGpRCEAdUDHGEgCAQAoJACAgCISAIDDFGBZ0alEIQB1QMcYSAIBACgkAICAIhIAgMMUYFnhqUQhAHVAxxhIAgEAKCQAgIAiEgCAwxRgWgBgBAEAehCYRCEAUQEAaiFZRDDEcEkDBEBQn/g1CIABKGAACjHJRCEAcQBDJEiBAgAkKACAgBgkCMMQJIGIMCpCOUQhAHBAwxRkAYEGOIgBAgAkKACAgBIiAEiHGEgCHGCAClF5RCEAcEDDFGRRgQY4wAEsYYEGMEAKYJhEQIBUAQCKcSlEMMB1SQMEjFEGNUkDBIBagLFEEWBwgE8iMIqRuUQwwnDIgxQsAQY1yIMYTFEGMEhAExRgAAqgsIQpYFIIQwQgSrKJRBEicEiIAQIAJCgAgIAUJABIQAERACREAIEGGEABEQAkRACBABrAkUQRQHUJBwrQeUQBQHUK4elEMMJwyIMULAEGNgBDLCQCAjDAwxRkAYEGMEAK8HlEAYB1CwC4xBFAY0BDFCA7ESlEIQRwSQMASFCCBhH5CGArIODEISBjCIMMRAECMwsw0MQhIGMARxiDBEA7QNCEGWJYQRBEIYAQC1EJRDDAcEDPH/Y1iQ8IMAtiWUQhAHXATyIwSIgBAgAkKACAgBIiAEiIAQIAJCgAgIASIgBLcJjEESBn8gArgJCEGMJYQRErkMCEKSJYQREkL4A7oLDEIWBjQE8SM0uyqUQRIHBIiAECACQoAICAEijBAgAkKACAgBQkAEhAAREAJEQAgQAQEAvDOUQwwHBJBwDHGIgBAgAkKACAgBIiCECAIhIAiEgCAQQgSBEBAEQkAQCAFBRCAjDJBwvTiUQwwHBJBwDHGIgBAgAkKACAgBIiAEBDLCQAgQASFABIQAERAChEAQCAFBIAQEgRAQBMaAGAO+MJRDDAcMiDGGQAgIAiEgCISAIBAChMAQIwwEMkJAEAgBQSAEBIEQEEQEMsIACQe/FJRCEEcEkLAPSDMgxhABJAxCAcAWlEMQJwSQMEoACUNUDDGGxRA/RgDBFpRDEGcEkDBGAAlDVAwxhsUQP0YAwh+UQxBHBJAwRkAIEAEhQASEABEQAkLFEGNYDPFjBMMWlEMQBwwEMoJAICNgDDGGxRA/RgDEE5RDEAcIBPIjXAwxhsUQP0YAxR+UQxAnDIgxREAIEAEhQASEABEQAkLFEGNYDPFjBMYllEIQB1SEABEQAkRACBABIUBUhAAREAJEQAgQASFABAQywgDHE5RDDAdUkPA/CIUIIGEMcQgAyBmUQxAnBJAwSgAJQ1SQMMiAGEMEkDAIBckZlEMQZwSQMEYACUNUkDDIgBhDBJAwCAXKIpRDEEcEkDBGQAgQASFABIQAERACQgUJgwyIMUQACYNQyxaUQxAHCATyI1yQMMiAGEMEkDAIBcwVlEMQJwSQMEoACUNQiAAS/oegAM0VlEMQZwSQMEYACUNQiAAS/oegAM4elEMQRwSQMEZACBABIUAEhAAREAIChQgg4X8ICs8SlEMQBwgE8iNYiAAS/oegANAZlEIQBxAEMkLAEGMMiDGEwBBjFAQyAgDRJpRDEAcMBDKCQCDHEGMMiDGEQAgIAiEgCISAIBACgoAYxxBjBNITlEMQJwSQMEoACUNUDPE/RgXTE5RDEGcEkDBGAAlDVAzxP0YF1ByUQxBHBJAwRkAIEAEhQASEABEQAkLFEP9jVNUTlEMQBwwEMoJAICNgDPE/RgXWEJRDEAcIBPIjXAzxP0YF1xKMQRIGBAQxQggRRggIYoQA2BqUQhAHVIhxhIAgEAKCQAgIAiEgDIgxRAXZE5RDECcEkDBKAAlDBAzx/2NU2hOUQxBnBJAwRgAJQwQM8f9jVNsblEMQRwSQMEZACBABIUAEhAAREEIM8f9jVNwQlEMQBwgE8iMMDPH/Y1TdGJRDEGcEkDBGAAlDBAzxY1SIABJ+CADeGpRDDgcEkDAIQSAjBAzxP0ZBICMEkDAIAN8UlEIQB1QMMUZBICMEDHEEMsIA4BaUQxAnBJAwSgAJQ1QMMYbFED9GAOEWlEMQZwSQMEYACUNUDDGGxRA/RgDiH5RDEEcEkDBGQAgQASFABIQAERACQsUQY1gM8WME4xaUQxAHDAQygkAgI2AMMYbFED9GAOQTlEMQBwgE8iNcDDGGxRA/RgDlH5RDECcMiDFEQAgQASFABIQAERACQsUQY1gM8WME5iWUQhAHVIQAERACREAIEAEhQFSEABEQAkRACBABIUAEBDLCAOcTlEMMB1SQ8D8IhQggYQxxCADoGZRDECcEkDBKAAlDVJAwyIAYQwSQMAgF6RmUQxBnBJAwRgAJQ1SQMMiAGEMEkDAIBeoilEMQRwSQMEZACBABIUAEhAAREAJCBQmDDIgxRAAJg1DrFpRDEAcIBPIjXJAwyIAYQwSQMAgF7BSIQ5AFBIQwREAIEQRC+P8fAQDtEYhDkCWEEQRCGCIghP//Ae4UjEMQJgSIMEJAECOEEOH/fwQA7xGMQxAGBATxI4QQ4f9/BADwGZRCEAcQBDJCwBBjDIgxhMAQYxQEMgIA8ROUQxAHDAQygkAgI2AM8f9jBPITlEMQJwSQMEoACUNUDPE/RgXzE5RDEGcEkDBGAAlDVAzxP0YF9ByUQxBHBJAwRkAIEAEhQASEABEQAkLFEP9jVPUTlEMQBwwEMoJAICNgDPE/RgX2EJRDEAcIBPIjXAzxP0YF9xOMQhAmBIiwD1BhPkAlQIQRAPgalEIQB1SIcYSAIBACgkAICAIhIAyIMUQF+ROUQxAnBJAwSgAJQwQM8f9jVPoTlEMQZwSQMEYACUMEDPH/Y1T7G5RDEEcEkDBGQAgQASFABIQAERBCDPH/Y1T8EJRDEAcIBPIjDAzx/2NU/SSUQxBnBJAwRgAJQwQMMUZACCECQoAICAEiIASMABL+hwAA/huURAwHBJDwgxAEMkLAEP9jFAQyQgAJPwgA/yGUQxAHCATyIwwMMUZACCECQoAICAEiIASMABL+hwAAAAAABP//AA==", "visitor5": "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", "visitorm": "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"};
+const s8 = v => (v & 255) > 127 ? (v & 255) - 256 : (v & 255);
+class Bits {
+  constructor(d, p) { this.d = d; this.p = p; this.bp = 0; }
+  u(cnt) {
+    let v = this.d[this.p] >> this.bp, bpc = this.bp + cnt;
+    if (bpc >= 8) { const s = 8 - this.bp; this.p++; v |= this.d[this.p] << s; bpc -= 8; }
+    v &= (1 << cnt) - 1; this.bp = bpc; return v;
+  }
+  s(cnt) { return s8(s8(this.u(cnt)) - (1 << (cnt - 1))); }
+}
+class Font {
+  constructor(b64) {
+    const d = this.d = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    [this.b0, this.b1, this.bw, this.bh, this.bx, this.by, this.bdx] = [d[2], d[3], d[4], d[5], d[6], d[7], d[8]];
+    this.posA = d[17] << 8 | d[18]; this.posa = d[19] << 8 | d[20];
+  }
+  glyph(e) {
+    const d = this.d; let p = 23;
+    if (e >= 97) p += this.posa; else if (e >= 65) p += this.posA;
+    for (;;) { if (d[p + 1] === 0) return -1; if (d[p] === e) return p + 2; p += d[p + 1]; }
+  }
+}
+const F = {}; for (const k in FONT_B64) F[k] = new Font(FONT_B64[k]);
+
+// ================= bufor Wx64 jak w U8g2 (strony po 8 wierszy, W bajtow na strone) =================
+let W = 256, fb = new Uint8Array(W * 8);
+let color = 1, font = F["visitor1"];
+function px(x, y, c) {
+  if (x < 0 || x >= W || y < 0 || y > 63) return;
+  const i = (y >> 3) * W + x, m = 1 << (y & 7);
+  if (c === 1) fb[i] |= m; else if (c === 0) fb[i] &= ~m; else fb[i] ^= m;
+}
+const hline = (x, y, w, c = color) => { for (let i = 0; i < w; i++) px(x + i, y, c); };
+const vline = (x, y, h, c = color) => { for (let i = 0; i < h; i++) px(x, y + i, c); };
+const drawPixel = (x, y) => px(x, y, color);
+const drawBox = (x, y, w, h) => { for (let j = 0; j < h; j++) hline(x, y + j, w); };
+function drawFrame(x, y, w, h) { hline(x, y, w); hline(x, y + h - 1, w); vline(x, y + 1, h - 2); vline(x + w - 1, y + 1, h - 2); }
+function drawLine(x1, y1, x2, y2) {
+  let dx = Math.abs(x2 - x1), dy = Math.abs(y2 - y1), swap = false;
+  if (dy > dx) { swap = true; [dx, dy] = [dy, dx]; [x1, y1] = [y1, x1]; [x2, y2] = [y2, x2]; }
+  if (x1 > x2) { [x1, x2] = [x2, x1]; [y1, y2] = [y2, y1]; }
+  let err = dx >> 1, ystep = y2 > y1 ? 1 : -1, y = y1;
+  for (let x = x1; x <= x2; x++) {
+    if (swap) px(y, x, color); else px(x, y, color);
+    err -= dy; if (err < 0) { y += ystep; err += dx; }
+  }
+}
+function glyphDraw(f, x, y, e) {
+  const p = f.glyph(e); if (p < 0) return 0;
+  const b = new Bits(f.d, p);
+  const gw = b.u(f.bw), gh = b.u(f.bh), gx = b.s(f.bx), gy = b.s(f.by), dx = b.s(f.bdx);
+  if (gw > 0) {
+    const tx = x + gx, ty = y - (gh + gy), fg = color, bg = fg === 0 ? 1 : 0;
+    let lx = 0, ly = 0;
+    const len = (n, isFg) => {
+      let cnt = n;
+      for (;;) {
+        const rem = gw - lx, cur = cnt < rem ? cnt : rem;
+        hline(tx + lx, ty + ly, cur, isFg ? fg : bg);  // tryb "solid" jak domyslnie w U8g2
+        if (cnt < rem) break;
+        cnt -= rem; lx = 0; ly++;
+      }
+      lx += cnt;
+    };
+    for (let guard = 0; guard < 500; guard++) {
+      const a = b.u(f.b0), c = b.u(f.b1);
+      do { len(a, 0); len(c, 1); } while (b.u(1));
+      if (ly >= gh) break;
+    }
+  }
+  return dx;
+}
+const setFont = n => { font = F[n]; };
+function drawStr(x, y, s) { for (const ch of String(s)) x += glyphDraw(font, x, y, ch.charCodeAt(0)); }
+function strWidth(s) {
+  let w = 0, dx = 0, gwLast = 0, xoLast = 0, init = -64;
+  for (const ch of String(s)) {
+    const p = font.glyph(ch.charCodeAt(0)); if (p < 0) { dx = 0; continue; }
+    const b = new Bits(font.d, p), gw = b.u(font.bw); b.u(font.bh);
+    const xo = b.s(font.bx); b.s(font.by); dx = b.s(font.bdx);
+    gwLast = gw; xoLast = xo; if (init === -64) init = xo; w += dx;
+  }
+  if (gwLast !== 0) { w += gwLast - dx + xoLast; if (init > 0) w += init; }
+  return w;
+}
+
+// ================= expr.cpp (wyrazenia) =================
+const STATEFUL = ["avg", "fuelAvg", "trip", "delta", "lutTable", "runTime"];
+const PURE = {
+  clip: (a, n) => Math.min(a[0], n > 1 ? a[1] : 99), min: a => Math.min(a[0], a[1]), max: a => Math.max(a[0], a[1]),
+  abs: a => Math.abs(a[0]), sqrt: a => Math.sqrt(a[0]), round: a => Math.round(a[0]), floor: a => Math.floor(a[0]),
+  ceil: a => Math.ceil(a[0]), pow: a => Math.pow(a[0], a[1]),
+  map: a => { const im = a[2] === a[1] ? a[2] + 0.01 : a[2]; return (a[0] - a[1]) * (a[4] - a[3]) / (im - a[1]) + a[3]; },
+  signed: (a, n) => { const v = Math.trunc(a[0]); return n > 1 && a[1] >= 2 ? ((v & 0xffff) << 16 >> 16) : s8(v); },
+};
+const truthy = v => v !== 0 && !isNaN(v);
+function compileExpr(s, host) {  // zwraca funkcje (xyz) => wartosc albo rzuca opis bledu
+  let p = 0;
+  const fail = m => { throw m + " (znak " + (p + 1) + ")"; };
+  const ws = () => { while (p < s.length && /\s/.test(s[p])) p++; };
+  const eat = t => {
+    ws();
+    if (!s.startsWith(t, p)) return false;
+    if (t.length === 1 && p + 1 < s.length) {
+      const a = s[p], b = s[p + 1];
+      if ((a === "<" || a === ">") && (b === a || b === "=")) return false;
+      if ((a === "&" || a === "|") && b === a) return false;
+      if ((a === "=" || a === "!") && b === "=") return false;
+    }
+    p += t.length; return true;
+  };
+  const LEVELS = [[["||", (a, b) => (truthy(a) && true) || b !== 0 ? 1 : 0, true]], [["&&", null, true]], [["|", (a, b) => a | b]],
+    [["^", (a, b) => a ^ b]], [["&", (a, b) => a & b]], [["==", (a, b) => +(a === b)], ["!=", (a, b) => +(a !== b)]],
+    [["<=", (a, b) => +(a <= b)], [">=", (a, b) => +(a >= b)], ["<", (a, b) => +(a < b)], [">", (a, b) => +(a > b)]],
+    [["<<", (a, b) => a << b], [">>", (a, b) => a >> b]], [["+", (a, b) => a + b], ["-", (a, b) => a - b]],
+    [["*", (a, b) => a * b], ["/", (a, b) => a / b], ["%", (a, b) => a % b]]];
+  function ternary() {
+    const c = bin(0);
+    if (eat("?")) {
+      const a = ternary(); if (!eat(":")) fail("brak ':'"); const b = ternary();
+      return x => truthy(c(x)) ? a(x) : b(x);
+    }
+    return c;
+  }
+  function bin(level) {
+    if (level === LEVELS.length) return unary();
+    let l = bin(level + 1);
+    for (;;) {
+      const op = LEVELS[level].find(([t]) => eat(t));
+      if (!op) return l;
+      const r = bin(level + 1), L = l;
+      if (op[0] === "||") l = x => (truthy(L(x)) || r(x) !== 0) ? 1 : 0;
+      else if (op[0] === "&&") l = x => (truthy(L(x)) && r(x) !== 0) ? 1 : 0;
+      else l = (f => x => f(L(x), r(x)))(op[1]);
+    }
+  }
+  function unary() {
+    if (eat("-")) { const a = unary(); return x => -a(x); }
+    if (eat("+")) return unary();
+    if (eat("!")) { const a = unary(); return x => a(x) === 0 ? 1 : 0; }
+    if (eat("~")) { const a = unary(); return x => ~Math.trunc(a(x)); }
+    return primary();
+  }
+  function strArg() {
+    ws();
+    if (s[p] !== "'" && s[p] !== '"') fail("oczekiwano nazwy w cudzyslowie");
+    const q = s[p++], e = s.indexOf(q, p);
+    if (e < 0) fail("niezamkniety cudzyslow");
+    const r = s.slice(p, e); p = e + 1; return r;
+  }
+  function args() {
+    const a = [];
+    if (eat(")")) return a;
+    do a.push(ternary()); while (eat(","));
+    if (!eat(")")) fail("brak ')'");
+    return a;
+  }
+  function primary() {
+    ws();
+    if (p >= s.length) fail("niespodziewany koniec");
+    const ch = s[p];
+    if (eat("(")) { const a = ternary(); if (!eat(")")) fail("brak ')'"); return a; }
+    if (ch === "{") {
+      const e = s.indexOf("}", p); if (e < 0) fail("brak '}'");
+      const name = s.slice(p + 1, e); p = e + 1;
+      const i = host.find(name); if (i < 0) fail("nieznany parametr {" + name + "}");
+      return () => host.p[i].value;
+    }
+    if (/[0-9.]/.test(ch)) {
+      const m = /^(0[xX][0-9a-fA-F]+|(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?)/.exec(s.slice(p));
+      p += m[0].length; const v = Number(m[0]); return () => v;
+    }
+    if (/[A-Za-z_]/.test(ch)) {
+      const id = /^[A-Za-z_]\w*/.exec(s.slice(p))[0]; p += id.length;
+      if (id === "x" || id === "y" || id === "z") { const k = id.charCodeAt(0) - 120; return x => x[k]; }
+      if (id === "nan" || id === "NaN") return () => NaN;
+      if (!eat("(")) fail("nieznana nazwa: " + id);
+      const f = STATEFUL.indexOf(id);
+      if (f >= 0) {
+        const name = strArg(), i = host.find(name);
+        if (i < 0) fail("nieznany parametr '" + name + "'");
+        const a = [];
+        while (eat(",")) a.push(ternary());
+        if (!eat(")")) fail("brak ')' po " + id);
+        return x => host.stateful(f, i, a.map(g => g(x)), a.length);
+      }
+      if (PURE[id]) { const a = args(), fn = PURE[id]; return x => fn(a.map(g => g(x)), a.length); }
+      fail("nieznana funkcja: " + id);
+    }
+    fail("niespodziewany znak '" + ch + "'");
+  }
+  const r = ternary(); ws();
+  if (p < s.length) fail("nadmiarowe znaki");
+  return r;
+}
+
+// ================= engine.cpp (config.json) =================
+function stripComments(t) {  // JSON z komentarzami // i /* */ (jak ARDUINOJSON_ENABLE_COMMENTS)
+  let o = "", i = 0, str = false;
+  while (i < t.length) {
+    const c = t[i];
+    if (str) { o += c; if (c === "\\") { o += t[i + 1]; i += 2; continue; } if (c === '"') str = false; i++; continue; }
+    if (c === '"') { str = true; o += c; i++; continue; }
+    if (c === "/" && t[i + 1] === "/") { while (i < t.length && t[i] !== "\n") i++; continue; }
+    if (c === "/" && t[i + 1] === "*") { i = t.indexOf("*/", i + 2); i = i < 0 ? t.length : i + 2; continue; }
+    o += c; i++;
+  }
+  return o;
+}
+const numOr = (v, d) => v === undefined || v === null ? d : (typeof v === "string" ? parseFloat(v) : +v);
+const hexOr = v => typeof v === "string" ? parseInt(v) : +v;
+const BUCKETS = 40;
+function lutInterp(lut, x) {
+  if (!lut.length || isNaN(x)) return NaN;
+  if (x <= lut[0].x) return lut[0].y;
+  if (x >= lut[lut.length - 1].x) return lut[lut.length - 1].y;
+  for (let i = 1; i < lut.length; i++)
+    if (x <= lut[i].x) { const a = lut[i - 1], b = lut[i]; return a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x); }
+  return NaN;
+}
+class Engine {
+  constructor() { this.p = []; this.address = []; this.t = 0; this.dt = 0; }
+  find(n) { let i = this.p.findIndex(q => q.header === n); if (i < 0) i = this.p.findIndex(q => q.alias && q.alias === n); return i; }
+  load(text) {  // "" albo opis bledu; przy bledzie stan bez zmian
+    let doc;
+    try { doc = JSON.parse(stripComments(text)); } catch (e) { return "JSON: " + e.message; }
+    if (!Array.isArray(doc.ecuparam)) return 'brak tablicy "ecuparam"';
+    const e = new Engine();
+    e.address = (doc.address || []).map(hexOr);
+    for (const o of doc.ecuparam) {
+      if (!o.header) return 'parametr bez "header"';
+      if (e.find(o.header) >= 0) return "powtorzony header: " + o.header;
+      const q = { header: o.header, alias: o.alias || "", unit: o.unit || "", warningString: o.warningString || "",
+        offset: o.offset === undefined ? -1 : hexOr(o.offset), length: o.length || 1, mul: numOr(o.mul, 1), add: numOr(o.add, 0),
+        exprSrc: o.expr || "", ref: [o.x || "", o.y || "", o.z || ""], dec: o.dec === undefined ? 2 : o.dec,
+        min: numOr(o.min, NaN), max: numOr(o.max, NaN), hidden: !!o.hidden, noLog: !!o.noLog, little: !!o.reverseEndianness,
+        flashPoint: numOr(o.flashPoint, NaN), warningPoint: numOr(o.warningPoint, NaN), autoLogPoint: numOr(o.autoLogPoint, NaN),
+        resetTime: numOr(o.resetTime, 5), avgLen: numOr(o.avgLen, 0),
+        lut: (o.lutTable || []).map(t => ({ x: numOr(t.x, 0), y: numOr(t.y, 0) })).sort((a, b) => a.x - b.x),
+        expr: null, refIdx: [-1, -1, -1], value: NaN, vmin: NaN, vmax: NaN, mmStart: 0, km: 0, fuel: 0, bKm: [], bFuel: [], bPos: 0,
+        prevX: NaN, deltaV: NaN, best: NaN, runStart: -1 };
+      if (![1, 2, 4].includes(q.length)) return q.header + ": length 1, 2 albo 4";
+      q.name = q.alias || q.header;
+      e.p.push(q);
+    }
+    for (const q of e.p) {
+      for (let k = 0; k < 3; k++) {
+        if (!q.ref[k]) continue;
+        q.refIdx[k] = e.find(q.ref[k]);
+        if (q.refIdx[k] < 0) return q.header + ': nieznany parametr "' + q.ref[k] + '"';
+      }
+      if (q.exprSrc) try { q.expr = compileExpr(q.exprSrc, e); } catch (err) { return q.header + ": " + err; }
+    }
+    if (!e.address.length) e.address = [0x12, 0x05, 0x0B, 0x03, 0x1F];
+    const st = this.stateJson();
+    // wyrazenia odwoluja sie do "e" (host): przenosimy parametry, a e.p wskazuje na te same obiekty
+    this.p = e.p; this.address = e.address; e.stateful = this.stateful.bind(this);
+    Object.defineProperty(e, "t", { get: () => this.t }); Object.defineProperty(e, "dt", { get: () => this.dt });
+    this.loadState(st);
+    return "";
+  }
+  step(d, len, now, dt) {
+    this.t = now; this.dt = dt;
+    for (const q of this.p) {
+      let base = NaN;
+      if (q.offset >= 0 && q.offset + q.length <= len) {
+        let raw = 0; for (let k = 0; k < q.length; k++) raw = raw * 256 + d[q.offset + (q.little ? q.length - 1 - k : k)];
+        base = raw * q.mul + q.add;
+      }
+      if (q.expr) {
+        const xyz = [0, 1, 2].map(k => q.refIdx[k] >= 0 ? this.p[q.refIdx[k]].value : (k === 0 ? base : NaN));
+        q.value = q.expr(xyz);
+      } else q.value = base;
+      if (!isFinite(q.value)) { q.value = NaN; continue; }
+      q.value = Math.fround(q.value);
+      if (isNaN(q.vmin) || (q.resetTime > 0 && now - q.mmStart >= q.resetTime)) { q.vmin = q.vmax = q.value; q.mmStart = now; }
+      else { q.vmin = Math.min(q.vmin, q.value); q.vmax = Math.max(q.vmax, q.value); }
+    }
+  }
+  noData() { for (const q of this.p) q.value = NaN; }
+  reset(i) {
+    Object.assign(this.p[i], { vmin: NaN, vmax: NaN, km: 0, fuel: 0, bKm: [], bFuel: [], bPos: 0, prevX: NaN, deltaV: NaN, best: NaN, runStart: -1 });
+  }
+  stateful(fn, i, a, n) {
+    const q = this.p[i], dt = this.dt, t = this.t;
+    switch (fn) {
+      case 2: if (!isNaN(a[0])) q.km += a[0] * dt / 3600; return q.km;  // trip
+      case 0: case 1: {  // avg / fuelAvg
+        const spd = a[1]; if (isNaN(a[0]) || isNaN(spd)) break;
+        const f = fn === 0 ? a[0] * spd / 100 * dt / 3600 : a[0] * dt / 3600, k = spd * dt / 3600;
+        if (q.avgLen > 0) {
+          if (q.bKm.length !== BUCKETS) { q.bKm = new Array(BUCKETS).fill(0); q.bFuel = new Array(BUCKETS).fill(0); q.bPos = 0; }
+          q.bKm[q.bPos] += k; q.bFuel[q.bPos] += f;
+          if (q.bKm[q.bPos] >= q.avgLen / BUCKETS) { q.bPos = (q.bPos + 1) % BUCKETS; q.bKm[q.bPos] = q.bFuel[q.bPos] = 0; }
+          q.km = q.bKm.reduce((s, v) => s + v, 0); q.fuel = q.bFuel.reduce((s, v) => s + v, 0);
+        } else { q.km += k; q.fuel += f; }
+        break;
+      }
+      case 3: if (dt > 0 && !isNaN(q.prevX) && !isNaN(a[0])) q.deltaV = (a[0] - q.prevX) / dt; q.prevX = a[0]; return q.deltaV;
+      case 4: return lutInterp(q.lut, a[0]);
+      case 5: {
+        const v = a[0], from = n > 1 ? a[1] : 1, to = n > 2 ? a[2] : 100;
+        if (isNaN(v)) return q.best;
+        if (v <= from) q.runStart = t;
+        else if (q.runStart >= 0 && v >= to) { const tm = t - q.runStart; if (isNaN(q.best) || tm < q.best) q.best = tm; q.runStart = -1; }
+        return q.best;
+      }
+    }
+    return q.km > 0.1 ? q.fuel / q.km * 100 : NaN;
+  }
+  stateJson() {
+    const d = {};
+    for (const q of this.p) if (q.km || q.fuel || !isNaN(q.best)) d[q.header] = { km: q.km, fuel: q.fuel, best: q.best, bk: q.bKm, bf: q.bFuel, pos: q.bPos };
+    return JSON.stringify(d);
+  }
+  loadState(json) {
+    let d; try { d = JSON.parse(json); } catch (e) { return; }
+    for (const k in d) {
+      const i = this.find(k); if (i < 0) continue;
+      const q = this.p[i], o = d[k];
+      q.km = o.km || 0; q.fuel = o.fuel || 0; q.best = o.best ?? NaN;
+      if (o.bk && o.bk.length === BUCKETS && q.avgLen > 0) { q.bKm = o.bk.slice(); q.bFuel = o.bf.slice(); q.bPos = o.pos || 0; }
+    }
+  }
+}
+
+// ================= settings.cpp =================
+const DEFAULT_CONFIG = "{\n  // Definicje parametrow (config.json): header, alias, unit, offset, length, mul, add,\n  // expr z x/y/z albo {Nazwa}, dec, min, max, hidden, noLog, flashPoint, warningPoint, warningString,\n  // autoLogPoint, resetTime, avgLen, lutTable. Komentarze // sa dozwolone.\n  // DME MS41 (BMW z DS2), blok danych 0B 03 (25 bajtow, offset = pozycja w danych).\n  \"address\": [\"0x12\", \"0x05\", \"0x0B\", \"0x03\", \"0x1F\"],\n  // Dodatkowe odczyty RAM DME (co 4. cykl jeden), adresy MS41.0 (ECU 1429861, sprawdzone w aucie 6.12.2026).\n  // Dane w ramce od offsetu 32, po kolei: 32 = E98D, 33 = DA36.\n  \"extra\": [\"12 06 00 00 E9 8D 01\", \"12 06 00 00 DA 36 01\"],\n  \"ecuparam\": [\n    {\n      \"header\": \"Engine Speed\",\n      \"alias\": \"Engine Speed\",\n      \"unit\": \"rpm\",\n      \"offset\": 0, \"length\": 2,\n      \"dec\": 0, \"min\": 0, \"max\": 7000,\n      \"flashPoint\": 6000,     // shift light: duzy pulsujacy napis SHIFT na caly ekran\n      \"autoLogPoint\": 400     // log startuje, gdy silnik pracuje\n    },\n    {\n      \"header\": \"Vehicle Speed\",\n      \"alias\": \"Speed\",\n      \"unit\": \"km/h\",\n      \"offset\": 2,\n      \"dec\": 0, \"min\": 0, \"max\": 200\n    },\n    { \"header\": \"Throttle raw\", \"offset\": 3, \"hidden\": true, \"noLog\": true },\n    {\n      \"header\": \"Throttle Position\",\n      \"alias\": \"Throttle\",\n      \"unit\": \"%\",\n      \"expr\": \"max(0, min(100, (x - 33) / 183 * 100))\",\n      \"x\": \"Throttle raw\",\n      \"dec\": 0, \"min\": 0, \"max\": 100\n    },\n    {\n      \"header\": \"Fuel Inj\",\n      \"unit\": \"ms\",\n      \"offset\": 4, \"length\": 2, \"mul\": 0.001,   // hipoteza: mikrosekundy (zgodnosc 0,995 ze spalaniem z MAF)\n      \"dec\": 2, \"min\": 0, \"max\": 20\n    },\n    { \"header\": \"Intake raw\", \"offset\": 6, \"dec\": 0, \"hidden\": true },\n    {\n      \"header\": \"Intake Air Temp\",\n      \"alias\": \"Intake Temp\",\n      \"unit\": \"\u00b0C\",\n      \"expr\": \"lutTable('Intake Air Temp', x)\",\n      \"x\": \"Intake raw\",\n      \"dec\": 0, \"min\": -20, \"max\": 60,\n      // NTC z jednego punktu (-4,5 C), BETA z czujnika plynu: orientacyjnie\n      \"lutTable\": [\n        {\"x\": 247.99, \"y\": -30}, {\"x\": 245.43, \"y\": -25}, {\"x\": 242.15, \"y\": -20}, {\"x\": 238.01, \"y\": -15},\n        {\"x\": 232.89, \"y\": -10}, {\"x\": 226.68, \"y\": -5}, {\"x\": 219.31, \"y\": 0}, {\"x\": 210.74, \"y\": 5},\n        {\"x\": 201.01, \"y\": 10}, {\"x\": 190.22, \"y\": 15}, {\"x\": 178.53, \"y\": 20}, {\"x\": 166.16, \"y\": 25},\n        {\"x\": 153.39, \"y\": 30}, {\"x\": 140.48, \"y\": 35}, {\"x\": 127.73, \"y\": 40}, {\"x\": 115.37, \"y\": 45},\n        {\"x\": 103.61, \"y\": 50}, {\"x\": 92.59, \"y\": 55}, {\"x\": 82.41, \"y\": 60}, {\"x\": 73.12, \"y\": 65},\n        {\"x\": 64.73, \"y\": 70}, {\"x\": 57.22, \"y\": 75}, {\"x\": 50.53, \"y\": 80}, {\"x\": 44.61, \"y\": 85},\n        {\"x\": 39.39, \"y\": 90}\n      ]\n    },\n    { \"header\": \"Coolant raw\", \"offset\": 7, \"dec\": 0, \"hidden\": true },\n    {\n      \"header\": \"Coolant Temp\",\n      \"unit\": \"\u00b0C\",\n      \"expr\": \"lutTable('Coolant Temp', x)\",\n      \"x\": \"Coolant raw\",\n      \"dec\": 0, \"min\": 40, \"max\": 120,\n      \"warningPoint\": 110,\n      \"warningString\": \"COOLANT TEMP HIGH\",\n      // NTC: -4,5 C = 232 (zmierzone 29.11), 92 C = 46,5 (termostat, zalozone)\n      \"lutTable\": [\n        {\"x\": 249.55, \"y\": -30}, {\"x\": 247.55, \"y\": -25}, {\"x\": 244.96, \"y\": -20}, {\"x\": 241.67, \"y\": -15},\n        {\"x\": 237.58, \"y\": -10}, {\"x\": 232.56, \"y\": -5}, {\"x\": 226.52, \"y\": 0}, {\"x\": 219.40, \"y\": 5},\n        {\"x\": 211.18, \"y\": 10}, {\"x\": 201.88, \"y\": 15}, {\"x\": 191.59, \"y\": 20}, {\"x\": 180.46, \"y\": 25},\n        {\"x\": 168.67, \"y\": 30}, {\"x\": 156.46, \"y\": 35}, {\"x\": 144.08, \"y\": 40}, {\"x\": 131.78, \"y\": 45},\n        {\"x\": 119.78, \"y\": 50}, {\"x\": 108.27, \"y\": 55}, {\"x\": 97.40, \"y\": 60}, {\"x\": 87.28, \"y\": 65},\n        {\"x\": 77.96, \"y\": 70}, {\"x\": 69.47, \"y\": 75}, {\"x\": 61.80, \"y\": 80}, {\"x\": 54.91, \"y\": 85},\n        {\"x\": 48.76, \"y\": 90}, {\"x\": 43.30, \"y\": 95}, {\"x\": 38.47, \"y\": 100}, {\"x\": 34.19, \"y\": 105},\n        {\"x\": 30.42, \"y\": 110}, {\"x\": 27.10, \"y\": 115}, {\"x\": 24.18, \"y\": 120}, {\"x\": 21.60, \"y\": 125},\n        {\"x\": 19.33, \"y\": 130}, {\"x\": 17.33, \"y\": 135}, {\"x\": 15.56, \"y\": 140}\n      ]\n    },\n    {\n      \"header\": \"Ignition Angle\",\n      \"alias\": \"Ignition\",\n      \"unit\": \"\u00b0\",\n      \"offset\": 8, \"mul\": 0.373, \"add\": -23.6,   // skala z publicznych definicji MS41\n      \"dec\": 1, \"min\": -10, \"max\": 50\n    },\n    {\n      \"header\": \"Engine Load\",\n      \"unit\": \"mg\",\n      \"offset\": 9, \"length\": 2, \"mul\": 0.1666667,  // skala dopasowana na wolnych obrotach\n      \"dec\": 0, \"min\": 0, \"max\": 450\n    },\n    {\n      \"header\": \"Mass Airflow\",\n      \"alias\": \"Airflow\",\n      \"unit\": \"kg/h\",\n      \"expr\": \"{Engine Load} * {Engine Speed} * 3 * 60 / 1000000\",\n      \"dec\": 1, \"min\": 0, \"max\": 400\n    },\n    {\n      \"header\": \"Battery Voltage\",\n      \"alias\": \"Battery\",\n      \"unit\": \"V\",\n      \"offset\": 16, \"mul\": 0.10196,\n      \"dec\": 1, \"min\": 10, \"max\": 16\n    },\n    {\n      \"header\": \"Knock Retard\", \"alias\": \"Knock\", \"unit\": \"\u00b0\",\n      \"offset\": 32, \"mul\": 0.375, \"add\": -48,   // RAM E98D; 0x80 = 0\u00b0, skala z Gauge.S (niesprawdzona pod obciazeniem)\n      \"dec\": 1, \"min\": 0, \"max\": 10\n    },\n    {\n      \"header\": \"Idle Valve\", \"alias\": \"IACV\", \"unit\": \"%\",\n      \"offset\": 33, \"mul\": 0.153,                // RAM DA36, zawor biegu jalowego\n      \"dec\": 0, \"min\": 0, \"max\": 40\n    },\n    {\n      \"header\": \"STFT 1\", \"unit\": \"%\",\n      \"offset\": 17, \"length\": 2, \"mul\": 0.00152587890625, \"add\": -50,\n      \"dec\": 1, \"min\": -25, \"max\": 25\n    },\n    {\n      \"header\": \"STFT 2\", \"unit\": \"%\",\n      \"offset\": 19, \"length\": 2, \"mul\": 0.00152587890625, \"add\": -50,\n      \"dec\": 1, \"min\": -25, \"max\": 25\n    },\n    {\n      \"header\": \"Fuel usage\",\n      \"alias\": \"Fuel Usage\",\n      \"unit\": \"l/h\",\n      // z czasu wtrysku (wtryskiwacz 180 cm3/min); puszczony gaz (bajt 34) powyzej 1300 obr = odciecie\n      // paliwa (zalozenie: DME podaje wtedy dalej ok. 1,5 ms). Na wolnych zgadza sie z MAF, w trasie MAF dawal\n      // nierealne ~1 l/100 (logi 29.11), wiec MAF tylko jako zapas. Niepotwierdzone tankowaniem.\n      \"expr\": \"({Throttle raw} <= 36 && {Engine Speed} > 1300) ? 0 : {Engine Speed} / 60 * {Fuel Inj} / 1000 * (180 / 16.6667) * 3\",\n      // z MAF: \"expr\": \"({Throttle raw} <= 36 && {Engine Speed} > 1300) ? 0 : {Mass Airflow} / 14.7 / 0.74\",\n      \"dec\": 1, \"min\": 0, \"max\": 30\n    },\n    {\n      \"header\": \"Economy\",\n      \"unit\": \"l/100\",\n      \"expr\": \"y >= 5 ? clip(100 * x / y) : nan\",\n      \"x\": \"Fuel usage\", \"y\": \"Vehicle Speed\",\n      \"dec\": 1, \"min\": 0, \"max\": 30\n    },\n    {\n      \"header\": \"Econ avg\",\n      \"unit\": \"l/100\",\n      \"expr\": \"fuelAvg('Econ avg', x, y)\",   // od resetu, z paliwem na postoju\n      \"x\": \"Fuel usage\", \"y\": \"Vehicle Speed\",\n      \"dec\": 1, \"min\": 0, \"max\": 20, \"resetTime\": 0\n    },\n    {\n      \"header\": \"Fuel used\",\n      \"unit\": \"l\",\n      \"expr\": \"trip('Fuel used', x)\",         // calka l/h po czasie = litry\n      \"x\": \"Fuel usage\",\n      \"dec\": 2, \"min\": 0, \"max\": 60, \"resetTime\": 0\n    },\n    {\n      \"header\": \"Trip 1\", \"unit\": \"km\",\n      \"expr\": \"trip('Trip 1', x)\", \"x\": \"Vehicle Speed\",\n      \"dec\": 1, \"resetTime\": 0\n    },\n    {\n      \"header\": \"Trip 2\", \"unit\": \"km\",\n      \"expr\": \"trip('Trip 2', x)\", \"x\": \"Vehicle Speed\",\n      \"dec\": 1, \"resetTime\": 0\n    },\n    {\n      \"header\": \"0-100 time\", \"unit\": \"s\",\n      \"expr\": \"runTime('0-100 time', x, 1, 100)\", \"x\": \"Vehicle Speed\",\n      \"dec\": 2, \"resetTime\": 0\n    },\n    {\n      \"header\": \"RPM Delta\", \"unit\": \"rpm/s\",\n      \"expr\": \"delta('RPM Delta', x)\", \"x\": \"Engine Speed\",\n      \"dec\": 0, \"hidden\": true\n    },\n    {\n      \"header\": \"Battery low\",\n      \"expr\": \"(x < 12 && y > 400) ? 1 : 0\", \"x\": \"Battery Voltage\", \"y\": \"Engine Speed\",\n      \"warningPoint\": 1, \"warningString\": \"BATTERY LOW\",\n      \"hidden\": true, \"noLog\": true\n    },\n    {\n      \"header\": \"Battery high\",\n      \"expr\": \"x > 15 ? 1 : 0\", \"x\": \"Battery Voltage\",\n      \"warningPoint\": 1, \"warningString\": \"BATTERY HIGH\",\n      \"hidden\": true, \"noLog\": true\n    }\n  ]\n}\n";
+const ECUS = [["MS41 E36 M52", "{\n  // Definicje parametrow (config.json): header, alias, unit, offset, length, mul, add,\n  // expr z x/y/z albo {Nazwa}, dec, min, max, hidden, noLog, flashPoint, warningPoint, warningString,\n  // autoLogPoint, resetTime, avgLen, lutTable. Komentarze // sa dozwolone.\n  // DME MS41 (BMW z DS2), blok danych 0B 03 (25 bajtow, offset = pozycja w danych).\n  \"address\": [\"0x12\", \"0x05\", \"0x0B\", \"0x03\", \"0x1F\"],\n  // Dodatkowe odczyty RAM DME (co 4. cykl jeden), adresy MS41.0 (ECU 1429861, sprawdzone w aucie 6.12.2026).\n  // Dane w ramce od offsetu 32, po kolei: 32 = E98D, 33 = DA36.\n  \"extra\": [\"12 06 00 00 E9 8D 01\", \"12 06 00 00 DA 36 01\"],\n  \"ecuparam\": [\n    {\n      \"header\": \"Engine Speed\",\n      \"alias\": \"Engine Speed\",\n      \"unit\": \"rpm\",\n      \"offset\": 0, \"length\": 2,\n      \"dec\": 0, \"min\": 0, \"max\": 7000,\n      \"flashPoint\": 6000,     // shift light: duzy pulsujacy napis SHIFT na caly ekran\n      \"autoLogPoint\": 400     // log startuje, gdy silnik pracuje\n    },\n    {\n      \"header\": \"Vehicle Speed\",\n      \"alias\": \"Speed\",\n      \"unit\": \"km/h\",\n      \"offset\": 2,\n      \"dec\": 0, \"min\": 0, \"max\": 200\n    },\n    { \"header\": \"Throttle raw\", \"offset\": 3, \"hidden\": true, \"noLog\": true },\n    {\n      \"header\": \"Throttle Position\",\n      \"alias\": \"Throttle\",\n      \"unit\": \"%\",\n      \"expr\": \"max(0, min(100, (x - 33) / 183 * 100))\",\n      \"x\": \"Throttle raw\",\n      \"dec\": 0, \"min\": 0, \"max\": 100\n    },\n    {\n      \"header\": \"Fuel Inj\",\n      \"unit\": \"ms\",\n      \"offset\": 4, \"length\": 2, \"mul\": 0.001,   // hipoteza: mikrosekundy (zgodnosc 0,995 ze spalaniem z MAF)\n      \"dec\": 2, \"min\": 0, \"max\": 20\n    },\n    { \"header\": \"Intake raw\", \"offset\": 6, \"dec\": 0, \"hidden\": true },\n    {\n      \"header\": \"Intake Air Temp\",\n      \"alias\": \"Intake Temp\",\n      \"unit\": \"\u00b0C\",\n      \"expr\": \"lutTable('Intake Air Temp', x)\",\n      \"x\": \"Intake raw\",\n      \"dec\": 0, \"min\": -20, \"max\": 60,\n      // NTC z jednego punktu (-4,5 C), BETA z czujnika plynu: orientacyjnie\n      \"lutTable\": [\n        {\"x\": 247.99, \"y\": -30}, {\"x\": 245.43, \"y\": -25}, {\"x\": 242.15, \"y\": -20}, {\"x\": 238.01, \"y\": -15},\n        {\"x\": 232.89, \"y\": -10}, {\"x\": 226.68, \"y\": -5}, {\"x\": 219.31, \"y\": 0}, {\"x\": 210.74, \"y\": 5},\n        {\"x\": 201.01, \"y\": 10}, {\"x\": 190.22, \"y\": 15}, {\"x\": 178.53, \"y\": 20}, {\"x\": 166.16, \"y\": 25},\n        {\"x\": 153.39, \"y\": 30}, {\"x\": 140.48, \"y\": 35}, {\"x\": 127.73, \"y\": 40}, {\"x\": 115.37, \"y\": 45},\n        {\"x\": 103.61, \"y\": 50}, {\"x\": 92.59, \"y\": 55}, {\"x\": 82.41, \"y\": 60}, {\"x\": 73.12, \"y\": 65},\n        {\"x\": 64.73, \"y\": 70}, {\"x\": 57.22, \"y\": 75}, {\"x\": 50.53, \"y\": 80}, {\"x\": 44.61, \"y\": 85},\n        {\"x\": 39.39, \"y\": 90}\n      ]\n    },\n    { \"header\": \"Coolant raw\", \"offset\": 7, \"dec\": 0, \"hidden\": true },\n    {\n      \"header\": \"Coolant Temp\",\n      \"unit\": \"\u00b0C\",\n      \"expr\": \"lutTable('Coolant Temp', x)\",\n      \"x\": \"Coolant raw\",\n      \"dec\": 0, \"min\": 40, \"max\": 120,\n      \"warningPoint\": 110,\n      \"warningString\": \"COOLANT TEMP HIGH\",\n      // NTC: -4,5 C = 232 (zmierzone 29.11), 92 C = 46,5 (termostat, zalozone)\n      \"lutTable\": [\n        {\"x\": 249.55, \"y\": -30}, {\"x\": 247.55, \"y\": -25}, {\"x\": 244.96, \"y\": -20}, {\"x\": 241.67, \"y\": -15},\n        {\"x\": 237.58, \"y\": -10}, {\"x\": 232.56, \"y\": -5}, {\"x\": 226.52, \"y\": 0}, {\"x\": 219.40, \"y\": 5},\n        {\"x\": 211.18, \"y\": 10}, {\"x\": 201.88, \"y\": 15}, {\"x\": 191.59, \"y\": 20}, {\"x\": 180.46, \"y\": 25},\n        {\"x\": 168.67, \"y\": 30}, {\"x\": 156.46, \"y\": 35}, {\"x\": 144.08, \"y\": 40}, {\"x\": 131.78, \"y\": 45},\n        {\"x\": 119.78, \"y\": 50}, {\"x\": 108.27, \"y\": 55}, {\"x\": 97.40, \"y\": 60}, {\"x\": 87.28, \"y\": 65},\n        {\"x\": 77.96, \"y\": 70}, {\"x\": 69.47, \"y\": 75}, {\"x\": 61.80, \"y\": 80}, {\"x\": 54.91, \"y\": 85},\n        {\"x\": 48.76, \"y\": 90}, {\"x\": 43.30, \"y\": 95}, {\"x\": 38.47, \"y\": 100}, {\"x\": 34.19, \"y\": 105},\n        {\"x\": 30.42, \"y\": 110}, {\"x\": 27.10, \"y\": 115}, {\"x\": 24.18, \"y\": 120}, {\"x\": 21.60, \"y\": 125},\n        {\"x\": 19.33, \"y\": 130}, {\"x\": 17.33, \"y\": 135}, {\"x\": 15.56, \"y\": 140}\n      ]\n    },\n    {\n      \"header\": \"Ignition Angle\",\n      \"alias\": \"Ignition\",\n      \"unit\": \"\u00b0\",\n      \"offset\": 8, \"mul\": 0.373, \"add\": -23.6,   // skala z publicznych definicji MS41\n      \"dec\": 1, \"min\": -10, \"max\": 50\n    },\n    {\n      \"header\": \"Engine Load\",\n      \"unit\": \"mg\",\n      \"offset\": 9, \"length\": 2, \"mul\": 0.1666667,  // skala dopasowana na wolnych obrotach\n      \"dec\": 0, \"min\": 0, \"max\": 450\n    },\n    {\n      \"header\": \"Mass Airflow\",\n      \"alias\": \"Airflow\",\n      \"unit\": \"kg/h\",\n      \"expr\": \"{Engine Load} * {Engine Speed} * 3 * 60 / 1000000\",\n      \"dec\": 1, \"min\": 0, \"max\": 400\n    },\n    {\n      \"header\": \"Battery Voltage\",\n      \"alias\": \"Battery\",\n      \"unit\": \"V\",\n      \"offset\": 16, \"mul\": 0.10196,\n      \"dec\": 1, \"min\": 10, \"max\": 16\n    },\n    {\n      \"header\": \"Knock Retard\", \"alias\": \"Knock\", \"unit\": \"\u00b0\",\n      \"offset\": 32, \"mul\": 0.375, \"add\": -48,   // RAM E98D; 0x80 = 0\u00b0, skala z Gauge.S (niesprawdzona pod obciazeniem)\n      \"dec\": 1, \"min\": 0, \"max\": 10\n    },\n    {\n      \"header\": \"Idle Valve\", \"alias\": \"IACV\", \"unit\": \"%\",\n      \"offset\": 33, \"mul\": 0.153,                // RAM DA36, zawor biegu jalowego\n      \"dec\": 0, \"min\": 0, \"max\": 40\n    },\n    {\n      \"header\": \"STFT 1\", \"unit\": \"%\",\n      \"offset\": 17, \"length\": 2, \"mul\": 0.00152587890625, \"add\": -50,\n      \"dec\": 1, \"min\": -25, \"max\": 25\n    },\n    {\n      \"header\": \"STFT 2\", \"unit\": \"%\",\n      \"offset\": 19, \"length\": 2, \"mul\": 0.00152587890625, \"add\": -50,\n      \"dec\": 1, \"min\": -25, \"max\": 25\n    },\n    {\n      \"header\": \"Fuel usage\",\n      \"alias\": \"Fuel Usage\",\n      \"unit\": \"l/h\",\n      // z czasu wtrysku (wtryskiwacz 180 cm3/min); puszczony gaz (bajt 34) powyzej 1300 obr = odciecie\n      // paliwa (zalozenie: DME podaje wtedy dalej ok. 1,5 ms). Na wolnych zgadza sie z MAF, w trasie MAF dawal\n      // nierealne ~1 l/100 (logi 29.11), wiec MAF tylko jako zapas. Niepotwierdzone tankowaniem.\n      \"expr\": \"({Throttle raw} <= 36 && {Engine Speed} > 1300) ? 0 : {Engine Speed} / 60 * {Fuel Inj} / 1000 * (180 / 16.6667) * 3\",\n      // z MAF: \"expr\": \"({Throttle raw} <= 36 && {Engine Speed} > 1300) ? 0 : {Mass Airflow} / 14.7 / 0.74\",\n      \"dec\": 1, \"min\": 0, \"max\": 30\n    },\n    {\n      \"header\": \"Economy\",\n      \"unit\": \"l/100\",\n      \"expr\": \"y >= 5 ? clip(100 * x / y) : nan\",\n      \"x\": \"Fuel usage\", \"y\": \"Vehicle Speed\",\n      \"dec\": 1, \"min\": 0, \"max\": 30\n    },\n    {\n      \"header\": \"Econ avg\",\n      \"unit\": \"l/100\",\n      \"expr\": \"fuelAvg('Econ avg', x, y)\",   // od resetu, z paliwem na postoju\n      \"x\": \"Fuel usage\", \"y\": \"Vehicle Speed\",\n      \"dec\": 1, \"min\": 0, \"max\": 20, \"resetTime\": 0\n    },\n    {\n      \"header\": \"Fuel used\",\n      \"unit\": \"l\",\n      \"expr\": \"trip('Fuel used', x)\",         // calka l/h po czasie = litry\n      \"x\": \"Fuel usage\",\n      \"dec\": 2, \"min\": 0, \"max\": 60, \"resetTime\": 0\n    },\n    {\n      \"header\": \"Trip 1\", \"unit\": \"km\",\n      \"expr\": \"trip('Trip 1', x)\", \"x\": \"Vehicle Speed\",\n      \"dec\": 1, \"resetTime\": 0\n    },\n    {\n      \"header\": \"Trip 2\", \"unit\": \"km\",\n      \"expr\": \"trip('Trip 2', x)\", \"x\": \"Vehicle Speed\",\n      \"dec\": 1, \"resetTime\": 0\n    },\n    {\n      \"header\": \"0-100 time\", \"unit\": \"s\",\n      \"expr\": \"runTime('0-100 time', x, 1, 100)\", \"x\": \"Vehicle Speed\",\n      \"dec\": 2, \"resetTime\": 0\n    },\n    {\n      \"header\": \"RPM Delta\", \"unit\": \"rpm/s\",\n      \"expr\": \"delta('RPM Delta', x)\", \"x\": \"Engine Speed\",\n      \"dec\": 0, \"hidden\": true\n    },\n    {\n      \"header\": \"Battery low\",\n      \"expr\": \"(x < 12 && y > 400) ? 1 : 0\", \"x\": \"Battery Voltage\", \"y\": \"Engine Speed\",\n      \"warningPoint\": 1, \"warningString\": \"BATTERY LOW\",\n      \"hidden\": true, \"noLog\": true\n    },\n    {\n      \"header\": \"Battery high\",\n      \"expr\": \"x > 15 ? 1 : 0\", \"x\": \"Battery Voltage\",\n      \"warningPoint\": 1, \"warningString\": \"BATTERY HIGH\",\n      \"hidden\": true, \"noLog\": true\n    }\n  ]\n}\n"], ["MS42 M52TU", "{\n  // MS42 M52TU: z arduino-gauges/definitions/MS42_M52tu.json (DS2, blok 0x0B 0x03)\n  // pominiete (CAN/OBD/osobny adres/brak funkcji): Can button, Cruise active, Button press\n \"address\": [\n  \"0x12\",\n  \"0x05\",\n  \"0x0B\",\n  \"0x03\",\n  \"0x1F\"\n ],\n \"ecuparam\": [\n  {\n   \"header\": \"Economy\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"clip(100*x/(y+0.1))\",\n   \"x\": \"Fuel usage\",\n   \"y\": \"Speed\"\n  },\n  {\n   \"header\": \"Econ avg 1\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"avg(\\\"Econ avg 1\\\",x, y)\",\n   \"x\": \"Economy\",\n   \"y\": \"Speed\",\n   \"avgLen\": 20.0\n  },\n  {\n   \"header\": \"Econ avg 2\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"avg(\\\"Econ avg 2\\\",x, y)\",\n   \"x\": \"Economy\",\n   \"y\": \"Speed\",\n   \"avgLen\": 20.0\n  },\n  {\n   \"header\": \"Trip 1\",\n   \"unit\": \"km\",\n   \"expr\": \"trip(\\\"Trip 1\\\",x)\",\n   \"x\": \"Speed\"\n  },\n  {\n   \"header\": \"Trip 2\",\n   \"unit\": \"km\",\n   \"expr\": \"trip(\\\"Trip 2\\\",x)\",\n   \"x\": \"Speed\"\n  },\n  {\n   \"header\": \"Fuel usage\",\n   \"unit\": \"l/h\",\n   \"expr\": \"(x/60)*(y/1000)*(231/16.6667)*3\",\n   \"x\": \"Engine Speed\",\n   \"y\": \"Fuel Inj\"\n  },\n  {\n   \"header\": \"Engine Speed\",\n   \"unit\": \"RPM\",\n   \"offset\": 0,\n   \"length\": 2,\n   \"max\": 7000,\n   \"dec\": 0,\n   \"flashPoint\": 6500\n  },\n  {\n   \"header\": \"Engine Load\",\n   \"unit\": \"mg/str\",\n   \"offset\": 29,\n   \"length\": 2,\n   \"mul\": 0.021194781,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"Mass Airflow\",\n   \"unit\": \"kg/h\",\n   \"offset\": 5,\n   \"length\": 2,\n   \"mul\": 0.25,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"Knock 1\",\n   \"unit\": \"V\",\n   \"offset\": 31,\n   \"mul\": 0.01952,\n   \"max\": 5\n  },\n  {\n   \"header\": \"Knock 2\",\n   \"unit\": \"V\",\n   \"offset\": 31,\n   \"mul\": 0.01952,\n   \"max\": 5\n  },\n  {\n   \"header\": \"TPS\",\n   \"unit\": \"%\",\n   \"offset\": 4,\n   \"mul\": 0.390625,\n   \"max\": 100,\n   \"min\": 0,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"Ignition Angle\",\n   \"unit\": \"\u00b0CRK\",\n   \"offset\": 11,\n   \"mul\": -0.375,\n   \"add\": 72\n  },\n  {\n   \"header\": \"Fuel Inj\",\n   \"unit\": \"ms\",\n   \"offset\": 12,\n   \"length\": 2,\n   \"mul\": 0.004\n  },\n  {\n   \"header\": \"Intake Air Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 7,\n   \"mul\": 0.75,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Coolant Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 8,\n   \"mul\": 0.75,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Radiator Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 10,\n   \"mul\": 0.75,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Oil Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 9,\n   \"mul\": 0.79607843,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Speed\",\n   \"unit\": \"km/h\",\n   \"offset\": 2,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"IACV\",\n   \"unit\": \"%\",\n   \"offset\": 14,\n   \"length\": 2,\n   \"mul\": 0.0015258793\n  },\n  {\n   \"header\": \"Lambda Int 1\",\n   \"unit\": \"%\",\n   \"offset\": 21,\n   \"length\": 2,\n   \"mul\": 0.0015258789,\n   \"add\": -50,\n   \"max\": 32,\n   \"min\": -32,\n   \"resetTime\": 0\n  },\n  {\n   \"header\": \"Lambda Int 2\",\n   \"unit\": \"%\",\n   \"offset\": 23,\n   \"length\": 2,\n   \"mul\": 0.0015258789,\n   \"add\": -50,\n   \"max\": 50,\n   \"min\": -50,\n   \"resetTime\": 0\n  },\n  {\n   \"header\": \"Rear O2 1\",\n   \"unit\": \"V\",\n   \"offset\": 66,\n   \"length\": 2,\n   \"mul\": 0.00488,\n   \"max\": 5.1,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Rear O2 2\",\n   \"unit\": \"V\",\n   \"offset\": 68,\n   \"length\": 2,\n   \"mul\": 0.00488,\n   \"max\": 5.1,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Battery Voltage\",\n   \"alias\": \"Battery\",\n   \"unit\": \"V\",\n   \"offset\": 25,\n   \"mul\": 0.095\n  }\n ]\n}"], ["MS43 M54", "{\n  // MS43 M54: z arduino-gauges/definitions/MS43_std.json (DS2, blok 0x0B 0x03)\n  // pominiete (CAN/OBD/osobny adres/brak funkcji): Can button, Cruise active, Button press\n \"address\": [\n  \"0x12\",\n  \"0x05\",\n  \"0x0B\",\n  \"0x03\",\n  \"0x1F\"\n ],\n \"ecuparam\": [\n  {\n   \"header\": \"Economy\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"clip(100*x/(y+0.1))\",\n   \"x\": \"Fuel usage\",\n   \"y\": \"Speed\"\n  },\n  {\n   \"header\": \"Econ avg 1\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"avg(\\\"Econ avg 1\\\",x, y)\",\n   \"x\": \"Economy\",\n   \"y\": \"Speed\",\n   \"avgLen\": 20.0\n  },\n  {\n   \"header\": \"Econ avg 2\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"avg(\\\"Econ avg 2\\\",x, y)\",\n   \"x\": \"Economy\",\n   \"y\": \"Speed\",\n   \"avgLen\": 20.0\n  },\n  {\n   \"header\": \"Trip 1\",\n   \"unit\": \"km\",\n   \"expr\": \"trip(\\\"Trip 1\\\",x)\",\n   \"x\": \"Speed\"\n  },\n  {\n   \"header\": \"Trip 2\",\n   \"unit\": \"km\",\n   \"expr\": \"trip(\\\"Trip 2\\\",x)\",\n   \"x\": \"Speed\"\n  },\n  {\n   \"header\": \"Fuel usage\",\n   \"unit\": \"l/h\",\n   \"expr\": \"(x/60)*(y/1000)*(280/16.6667)*3\",\n   \"x\": \"Engine Speed\",\n   \"y\": \"Fuel Inj\"\n  },\n  {\n   \"header\": \"Engine Speed\",\n   \"unit\": \"RPM\",\n   \"offset\": 0,\n   \"length\": 2,\n   \"max\": 7000,\n   \"dec\": 0,\n   \"flashPoint\": 6500\n  },\n  {\n   \"header\": \"Engine Load\",\n   \"unit\": \"mg/str\",\n   \"offset\": 31,\n   \"length\": 2,\n   \"mul\": 0.021194781,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"Mass Airflow\",\n   \"unit\": \"kg/h\",\n   \"offset\": 7,\n   \"length\": 2,\n   \"mul\": 0.25,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"TPS\",\n   \"unit\": \"%\",\n   \"offset\": 5,\n   \"length\": 2,\n   \"mul\": 0.0018310547,\n   \"max\": 100,\n   \"min\": 0,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"Ignition Angle\",\n   \"unit\": \"\u00b0CRK\",\n   \"offset\": 13,\n   \"mul\": -0.375,\n   \"add\": 72\n  },\n  {\n   \"header\": \"Fuel Inj\",\n   \"unit\": \"ms\",\n   \"offset\": 14,\n   \"length\": 2,\n   \"mul\": 0.004\n  },\n  {\n   \"header\": \"Intake Air Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 9,\n   \"mul\": 0.75,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Coolant Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 10,\n   \"mul\": 0.75,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Radiator Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 12,\n   \"mul\": 0.75,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Oil Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 11,\n   \"mul\": 0.79607843,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Speed\",\n   \"unit\": \"km/h\",\n   \"offset\": 2,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"IACV\",\n   \"unit\": \"%\",\n   \"offset\": 16,\n   \"length\": 2,\n   \"mul\": 0.0015258793\n  },\n  {\n   \"header\": \"Lambda Int 1\",\n   \"unit\": \"%\",\n   \"offset\": 23,\n   \"length\": 2,\n   \"mul\": 0.0015258789,\n   \"add\": -50,\n   \"max\": 32,\n   \"min\": -32,\n   \"resetTime\": 0\n  },\n  {\n   \"header\": \"Lambda Int 2\",\n   \"unit\": \"%\",\n   \"offset\": 25,\n   \"length\": 2,\n   \"mul\": 0.0015258789,\n   \"add\": -50,\n   \"max\": 50,\n   \"min\": -50,\n   \"resetTime\": 0\n  },\n  {\n   \"header\": \"Battery Voltage\",\n   \"alias\": \"Battery\",\n   \"unit\": \"V\",\n   \"offset\": 22,\n   \"mul\": 0.1\n  }\n ]\n}"], ["MS43 M54 EXT", "{\n  // MS43 M54 EXT: z arduino-gauges/definitions/MS43_ext.json (DS2, blok 0x0B 0xB0)\n  // pominiete (CAN/OBD/osobny adres/brak funkcji): Can button, Cruise active, Button press\n \"address\": [\n  \"0x12\",\n  \"0x05\",\n  \"0x0B\",\n  \"0xB0\",\n  \"0xAC\"\n ],\n \"ecuparam\": [\n  {\n   \"header\": \"Economy\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"clip(100*x/(y+0.1))\",\n   \"x\": \"Fuel usage\",\n   \"y\": \"Speed\"\n  },\n  {\n   \"header\": \"Econ avg 1\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"avg(\\\"Econ avg 1\\\",x, y)\",\n   \"x\": \"Economy\",\n   \"y\": \"Speed\",\n   \"avgLen\": 20.0\n  },\n  {\n   \"header\": \"Trip 1\",\n   \"unit\": \"km\",\n   \"expr\": \"trip(\\\"Trip 1\\\",x)\",\n   \"x\": \"Speed\"\n  },\n  {\n   \"header\": \"Fuel usage\",\n   \"unit\": \"l/h\",\n   \"expr\": \"(x/60)*(y/1000)*(250/16.6667)*3\",\n   \"x\": \"Engine Speed\",\n   \"y\": \"Fuel Inj\"\n  },\n  {\n   \"header\": \"Engine Speed\",\n   \"unit\": \"RPM\",\n   \"offset\": 6,\n   \"length\": 2,\n   \"max\": 7000,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"Engine Load\",\n   \"unit\": \"mg/str\",\n   \"offset\": 21,\n   \"length\": 2,\n   \"mul\": 0.021194781,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"Mass Airflow\",\n   \"unit\": \"kg/h\",\n   \"offset\": 19,\n   \"length\": 2,\n   \"mul\": 0.25,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"MAP (Calculated)\",\n   \"unit\": \"hPa\",\n   \"offset\": 32,\n   \"length\": 2,\n   \"mul\": 0.082921489\n  },\n  {\n   \"header\": \"Knock 1\",\n   \"unit\": \"V\",\n   \"offset\": 54,\n   \"mul\": 7.7821e-05,\n   \"max\": 5\n  },\n  {\n   \"header\": \"Knock 2\",\n   \"unit\": \"V\",\n   \"offset\": 56,\n   \"mul\": 7.7821e-05,\n   \"max\": 5\n  },\n  {\n   \"header\": \"Vanos Intake\",\n   \"unit\": \"\u00b0CRK\",\n   \"offset\": 48,\n   \"max\": 126,\n   \"min\": 80,\n   \"mul\": 0.375,\n   \"add\": 60\n  },\n  {\n   \"header\": \"Vanos Exhaust\",\n   \"unit\": \"\u00b0CRK\",\n   \"offset\": 49,\n   \"max\": -105,\n   \"min\": -86,\n   \"mul\": -0.375,\n   \"add\": -60\n  },\n  {\n   \"header\": \"TPS\",\n   \"unit\": \"%\",\n   \"offset\": 13,\n   \"length\": 2,\n   \"mul\": 0.001831055,\n   \"max\": 120,\n   \"min\": 0,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"Ignition Angle - Cyl 1\",\n   \"unit\": \"*CRK\",\n   \"offset\": 26,\n   \"mul\": -0.375,\n   \"add\": 72,\n   \"max\": 72,\n   \"min\": -23.625\n  },\n  {\n   \"header\": \"Ignition Angle - Cyl 2\",\n   \"unit\": \"*CRK\",\n   \"offset\": 27,\n   \"mul\": -0.375,\n   \"add\": 72,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Ignition Angle - Cyl 3\",\n   \"unit\": \"*CRK\",\n   \"offset\": 28,\n   \"mul\": -0.375,\n   \"add\": 72,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Ignition Angle - Cyl 4\",\n   \"unit\": \"*CRK\",\n   \"offset\": 29,\n   \"mul\": -0.375,\n   \"add\": 72,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Ignition Angle - Cyl 5\",\n   \"unit\": \"*CRK\",\n   \"offset\": 30,\n   \"mul\": -0.375,\n   \"add\": 72,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Ignition Angle - Cyl 6\",\n   \"unit\": \"*CRK\",\n   \"offset\": 31,\n   \"mul\": -0.375,\n   \"add\": 72,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Fuel Inj\",\n   \"unit\": \"ms\",\n   \"offset\": 38,\n   \"length\": 2,\n   \"mul\": 0.0053333333\n  },\n  {\n   \"header\": \"Injection Time - Bank 2\",\n   \"unit\": \"ms\",\n   \"offset\": 42,\n   \"length\": 2,\n   \"mul\": 0.0053333333\n  },\n  {\n   \"header\": \"Intake Air Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 15,\n   \"mul\": 0.75,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Coolant Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 16,\n   \"mul\": 0.75,\n   \"add\": -48,\n   \"min\": 80,\n   \"max\": 120\n  },\n  {\n   \"header\": \"Radiator Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 18,\n   \"mul\": 0.79607843,\n   \"add\": -48,\n   \"min\": 60,\n   \"max\": 100\n  },\n  {\n   \"header\": \"Oil Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 17,\n   \"mul\": 0.79607843,\n   \"add\": -48,\n   \"min\": 80,\n   \"max\": 120\n  },\n  {\n   \"header\": \"RON Adaption\",\n   \"unit\": \"%\",\n   \"offset\": 63,\n   \"mul\": 0.392156863,\n   \"max\": 100,\n   \"min\": 0\n  },\n  {\n   \"header\": \"Calculated Torque\",\n   \"unit\": \"Nm\",\n   \"offset\": 64,\n   \"length\": 2,\n   \"max\": 1024\n  },\n  {\n   \"header\": \"Gear\",\n   \"unit\": \"#\",\n   \"offset\": 25,\n   \"max\": 6,\n   \"min\": 0\n  },\n  {\n   \"header\": \"Speed\",\n   \"unit\": \"km/h\",\n   \"offset\": 8,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"IACV PWM\",\n   \"unit\": \"%\",\n   \"offset\": 52,\n   \"length\": 2,\n   \"mul\": 0.0015258793\n  },\n  {\n   \"header\": \"Lambda Int 1\",\n   \"unit\": \"%\",\n   \"offset\": 40,\n   \"length\": 2,\n   \"mul\": 0.0015258789,\n   \"add\": -50,\n   \"max\": 50,\n   \"min\": -50,\n   \"resetTime\": 0\n  },\n  {\n   \"header\": \"Lambda Int 2\",\n   \"unit\": \"%\",\n   \"offset\": 44,\n   \"length\": 2,\n   \"mul\": 0.0015258789,\n   \"add\": -50,\n   \"max\": 50,\n   \"min\": -50,\n   \"resetTime\": 0\n  },\n  {\n   \"header\": \"Battery Voltage\",\n   \"alias\": \"Battery\",\n   \"unit\": \"V\",\n   \"offset\": 59,\n   \"mul\": 0.10196078\n  }\n ]\n}"], ["ME5.2 M44", "{\n  // ME5.2 M44: z arduino-gauges/definitions/ME5.2_M44.json (DS2, blok 0x0B 0x03)\n \"address\": [\n  \"0x12\",\n  \"0x05\",\n  \"0x0B\",\n  \"0x03\",\n  \"0x1F\"\n ],\n \"ecuparam\": [\n  {\n   \"header\": \"Economy\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"clip(100*x/(y+0.1))\",\n   \"x\": \"Fuel usage\",\n   \"y\": \"Speed\"\n  },\n  {\n   \"header\": \"Econ avg 1\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"avg(\\\"Econ avg 1\\\",x, y)\",\n   \"x\": \"Economy\",\n   \"y\": \"Speed\",\n   \"avgLen\": 20.0\n  },\n  {\n   \"header\": \"Econ avg 2\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"avg(\\\"Econ avg 2\\\",x, y)\",\n   \"x\": \"Economy\",\n   \"y\": \"Speed\",\n   \"avgLen\": 20.0\n  },\n  {\n   \"header\": \"Trip 1\",\n   \"unit\": \"km\",\n   \"expr\": \"trip(\\\"Trip 1\\\",x)\",\n   \"x\": \"Speed\"\n  },\n  {\n   \"header\": \"Trip 2\",\n   \"unit\": \"km\",\n   \"expr\": \"trip(\\\"Trip 2\\\",x)\",\n   \"x\": \"Speed\"\n  },\n  {\n   \"header\": \"Fuel usage\",\n   \"unit\": \"l/h\",\n   \"expr\": \"(x/60)*(y/1000)*12.768*2\",\n   \"x\": \"Engine Speed\",\n   \"y\": \"Fuel Inj\"\n  },\n  {\n   \"header\": \"Engine Speed\",\n   \"unit\": \"RPM\",\n   \"offset\": 18,\n   \"length\": 1,\n   \"mul\": 40.0,\n   \"max\": 7000,\n   \"dec\": 0,\n   \"flashPoint\": 6500\n  },\n  {\n   \"header\": \"Engine Load\",\n   \"unit\": \"mg/str\",\n   \"offset\": 21,\n   \"length\": 1,\n   \"mul\": 0.5,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"Mass Airflow\",\n   \"unit\": \"kg/h\",\n   \"offset\": 0,\n   \"length\": 2,\n   \"mul\": 0.25,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"TPS\",\n   \"unit\": \"%\",\n   \"offset\": 19,\n   \"mul\": 0.5,\n   \"max\": 100,\n   \"min\": 0,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"Ignition Angle\",\n   \"unit\": \"\u00b0CRK\",\n   \"offset\": 20,\n   \"mul\": -0.75,\n   \"add\": 54\n  },\n  {\n   \"header\": \"Fuel Inj\",\n   \"unit\": \"ms\",\n   \"offset\": 4,\n   \"length\": 2,\n   \"reverseEndianness\": true,\n   \"mul\": 0.024\n  },\n  {\n   \"header\": \"Intake Air Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 22,\n   \"mul\": 0.75,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Coolant Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 23,\n   \"mul\": 0.75,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Speed\",\n   \"unit\": \"km/h\",\n   \"offset\": 26,\n   \"dec\": 0,\n   \"mul\": 1.25\n  },\n  {\n   \"header\": \"IACV\",\n   \"unit\": \"%\",\n   \"reverseEndianness\": true,\n   \"offset\": 2,\n   \"length\": 2,\n   \"mul\": 0.0039062,\n   \"add\": -128\n  },\n  {\n   \"header\": \"Lambda Int 1\",\n   \"unit\": \"%\",\n   \"offset\": 6,\n   \"length\": 2,\n   \"mul\": 3.0518e-05,\n   \"resetTime\": 0\n  },\n  {\n   \"header\": \"Lambda Int 2\",\n   \"unit\": \"%\",\n   \"offset\": 8,\n   \"length\": 2,\n   \"mul\": 3.0518e-05,\n   \"resetTime\": 0\n  },\n  {\n   \"header\": \"Battery Voltage\",\n   \"alias\": \"Battery\",\n   \"unit\": \"V\",\n   \"offset\": 29,\n   \"mul\": 0.09431\n  }\n ]\n}"], ["ME5.2 V8", "{\n  // ME5.2 V8: z arduino-gauges/definitions/ME5.2_V8.json (DS2, blok 0x0B 0x03)\n \"address\": [\n  \"0x12\",\n  \"0x05\",\n  \"0x0B\",\n  \"0x03\",\n  \"0x1F\"\n ],\n \"ecuparam\": [\n  {\n   \"header\": \"Economy\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"clip(100*x/(y+0.1))\",\n   \"x\": \"Fuel usage\",\n   \"y\": \"Speed\"\n  },\n  {\n   \"header\": \"Econ avg 1\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"avg(\\\"Econ avg 1\\\",x, y)\",\n   \"x\": \"Economy\",\n   \"y\": \"Speed\",\n   \"avgLen\": 20.0\n  },\n  {\n   \"header\": \"Econ avg 2\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"avg(\\\"Econ avg 2\\\",x, y)\",\n   \"x\": \"Economy\",\n   \"y\": \"Speed\",\n   \"avgLen\": 20.0\n  },\n  {\n   \"header\": \"Trip 1\",\n   \"unit\": \"km\",\n   \"expr\": \"trip(\\\"Trip 1\\\",x)\",\n   \"x\": \"Speed\"\n  },\n  {\n   \"header\": \"Trip 2\",\n   \"unit\": \"km\",\n   \"expr\": \"trip(\\\"Trip 2\\\",x)\",\n   \"x\": \"Speed\"\n  },\n  {\n   \"header\": \"Fuel usage\",\n   \"unit\": \"l/h\",\n   \"expr\": \"(x/60)*(y/1000)*(250/16.6667)*3\",\n   \"x\": \"Engine Speed\",\n   \"y\": \"Fuel Inj\"\n  },\n  {\n   \"header\": \"Engine Speed\",\n   \"unit\": \"RPM\",\n   \"offset\": 18,\n   \"length\": 1,\n   \"mul\": 40.0,\n   \"max\": 7000,\n   \"dec\": 0,\n   \"flashPoint\": 6500\n  },\n  {\n   \"header\": \"Engine Load\",\n   \"unit\": \"mg/str\",\n   \"offset\": 21,\n   \"length\": 1,\n   \"mul\": 0.5,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"Mass Airflow\",\n   \"unit\": \"kg/h\",\n   \"offset\": 0,\n   \"length\": 2,\n   \"mul\": 0.25,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"TPS\",\n   \"unit\": \"%\",\n   \"offset\": 19,\n   \"mul\": 0.5,\n   \"max\": 100,\n   \"min\": 0,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"Ignition Angle\",\n   \"unit\": \"\u00b0CRK\",\n   \"offset\": 20,\n   \"mul\": -0.75,\n   \"add\": 54\n  },\n  {\n   \"header\": \"Fuel Inj\",\n   \"unit\": \"ms\",\n   \"offset\": 4,\n   \"length\": 2,\n   \"mul\": 0.024\n  },\n  {\n   \"header\": \"Intake Air Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 22,\n   \"mul\": 0.75,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Coolant Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 23,\n   \"mul\": 0.75,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Speed\",\n   \"unit\": \"km/h\",\n   \"offset\": 26,\n   \"dec\": 0,\n   \"mul\": 1.25\n  },\n  {\n   \"header\": \"IACV\",\n   \"unit\": \"%\",\n   \"reverseEndianness\": true,\n   \"offset\": 2,\n   \"length\": 2,\n   \"mul\": 0.0039062,\n   \"add\": -128\n  },\n  {\n   \"header\": \"Lambda Int 1\",\n   \"unit\": \"%\",\n   \"offset\": 6,\n   \"length\": 2,\n   \"mul\": 3.0518e-05,\n   \"resetTime\": 0\n  },\n  {\n   \"header\": \"Lambda Int 2\",\n   \"unit\": \"%\",\n   \"offset\": 8,\n   \"length\": 2,\n   \"mul\": 3.0518e-05,\n   \"resetTime\": 0\n  },\n  {\n   \"header\": \"Battery Voltage\",\n   \"alias\": \"Battery\",\n   \"unit\": \"V\",\n   \"offset\": 29,\n   \"mul\": 0.09431\n  }\n ]\n}"], ["M3 E36 S50/S52", "{\n  // M3 E36 S50/S52: z arduino-gauges/definitions/M3EVO_E36.json (DS2, blok 0x0B 0x03)\n \"address\": [\n  \"0x12\",\n  \"0x05\",\n  \"0x0B\",\n  \"0x03\",\n  \"0x1F\"\n ],\n \"ecuparam\": [\n  {\n   \"header\": \"Economy\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"clip(100*x/(y+0.1))\",\n   \"x\": \"Fuel usage\",\n   \"y\": \"Speed\"\n  },\n  {\n   \"header\": \"Econ avg 1\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"avg(\\\"Econ avg 1\\\",x, y)\",\n   \"x\": \"Economy\",\n   \"y\": \"Speed\",\n   \"avgLen\": 20.0\n  },\n  {\n   \"header\": \"Econ avg 2\",\n   \"unit\": \"l/100km\",\n   \"expr\": \"avg(\\\"Econ avg 2\\\",x, y)\",\n   \"x\": \"Economy\",\n   \"y\": \"Speed\",\n   \"avgLen\": 20.0\n  },\n  {\n   \"header\": \"Trip 1\",\n   \"unit\": \"km\",\n   \"expr\": \"trip(\\\"Trip 1\\\",x)\",\n   \"x\": \"Speed\"\n  },\n  {\n   \"header\": \"Trip 2\",\n   \"unit\": \"km\",\n   \"expr\": \"trip(\\\"Trip 2\\\",x)\",\n   \"x\": \"Speed\"\n  },\n  {\n   \"header\": \"Fuel usage\",\n   \"unit\": \"l/h\",\n   \"expr\": \"(x/60)*(y/1000)*(250/16.6667)*3\",\n   \"x\": \"Engine Speed\",\n   \"y\": \"Fuel Inj\"\n  },\n  {\n   \"header\": \"Engine Speed\",\n   \"unit\": \"RPM\",\n   \"offset\": 0,\n   \"length\": 2,\n   \"max\": 8400,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"Mass Airflow\",\n   \"unit\": \"kg/h\",\n   \"offset\": 5,\n   \"length\": 2,\n   \"mul\": 0.25,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"Knock 1\",\n   \"unit\": \"C\",\n   \"offset\": 27,\n   \"mul\": 0.0196\n  },\n  {\n   \"header\": \"Knock 2\",\n   \"unit\": \"C\",\n   \"offset\": 28,\n   \"mul\": 0.0196,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Knock 3\",\n   \"unit\": \"C\",\n   \"offset\": 29,\n   \"mul\": 0.0196,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Knock 4\",\n   \"unit\": \"C\",\n   \"offset\": 30,\n   \"mul\": 0.0196,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Knock 5\",\n   \"unit\": \"C\",\n   \"offset\": 31,\n   \"mul\": 0.0196,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Knock 6\",\n   \"unit\": \"C\",\n   \"offset\": 32,\n   \"mul\": 0.0196,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Vanos Intake\",\n   \"unit\": \"\u00b0CRK\",\n   \"offset\": 16,\n   \"mul\": 0.1,\n   \"add\": 51.2\n  },\n  {\n   \"header\": \"Vanos Exhaust\",\n   \"unit\": \"\u00b0CRK\",\n   \"offset\": 18,\n   \"mul\": 0.1,\n   \"add\": 51.2\n  },\n  {\n   \"header\": \"TPS\",\n   \"unit\": \"%\",\n   \"offset\": 4,\n   \"mul\": 0.3922,\n   \"max\": 120,\n   \"min\": 0,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"Ignition Angle\",\n   \"unit\": \"\u00b0CRK\",\n   \"offset\": 10,\n   \"mul\": 0.1\n  },\n  {\n   \"header\": \"Fuel Inj\",\n   \"unit\": \"ms\",\n   \"offset\": 11,\n   \"length\": 2,\n   \"mul\": 0.001\n  },\n  {\n   \"header\": \"Fuel Inj 2\",\n   \"unit\": \"ms\",\n   \"offset\": 13,\n   \"length\": 2,\n   \"mul\": 0.001,\n   \"hidden\": true\n  },\n  {\n   \"header\": \"Intake Air Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 7,\n   \"mul\": 1,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Coolant Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 8,\n   \"mul\": 1,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Oil Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 35,\n   \"mul\": 1,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Speed\",\n   \"unit\": \"km/h\",\n   \"offset\": 2,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"Lambda Int 1\",\n   \"unit\": \"%\",\n   \"offset\": 20,\n   \"mul\": 1,\n   \"add\": -128,\n   \"resetTime\": 60\n  },\n  {\n   \"header\": \"Lambda Int 2\",\n   \"unit\": \"%\",\n   \"offset\": 22,\n   \"mul\": 1,\n   \"add\": -128,\n   \"resetTime\": 60\n  },\n  {\n   \"header\": \"Battery Voltage\",\n   \"alias\": \"Battery\",\n   \"unit\": \"V\",\n   \"offset\": 19,\n   \"mul\": 0.1\n  }\n ]\n}"], ["M3 E46 S54", "{\n  // M3 E46 S54: z arduino-gauges/definitions/M3_E46.json (DS2, blok 0x0B 0x03)\n  // pominiete (CAN/OBD/osobny adres/brak funkcji): Button byte, Cruise active, Button press, Speed CAN Raw, RPM CAN, Steering Angle, Interior Night Lighting, Brightness, Fuel Level, Lateral G, Longitudinal G, Total G, Total G Smooth, Can button, Speed, Clutch, Calculated Gear Ratio, Trip 1, Trip 2, Gear\n \"address\": [\n  \"0x12\",\n  \"0x05\",\n  \"0x0B\",\n  \"0x03\",\n  \"0x1F\"\n ],\n \"ecuparam\": [\n  {\n   \"header\": \"Rear Tire Width\",\n   \"unit\": \"mm\",\n   \"expr\": \"255\",\n   \"hidden\": true,\n   \"noLog\": true\n  },\n  {\n   \"header\": \"Rear Tire Aspect Ratio\",\n   \"expr\": \"40\",\n   \"hidden\": true,\n   \"noLog\": true\n  },\n  {\n   \"header\": \"Rear Wheel Diameter\",\n   \"unit\": \"in\",\n   \"expr\": \"18\",\n   \"hidden\": true,\n   \"noLog\": true\n  },\n  {\n   \"header\": \"Final Drive Ratio\",\n   \"expr\": \"3.62\",\n   \"hidden\": true,\n   \"noLog\": true\n  },\n  {\n   \"header\": \"CAN Raw to KPH Constant\",\n   \"expr\": \"0.0000977\",\n   \"hidden\": true,\n   \"noLog\": true\n  },\n  {\n   \"header\": \"CAN Raw to MPH Constant\",\n   \"expr\": \"0.0000607\",\n   \"hidden\": true,\n   \"noLog\": true\n  },\n  {\n   \"header\": \"Engine Speed\",\n   \"unit\": \"RPM\",\n   \"offset\": 0,\n   \"length\": 2,\n   \"max\": 8400,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"Engine Load\",\n   \"unit\": \"mg/str\",\n   \"offset\": 6,\n   \"length\": 2,\n   \"mul\": 0.001,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"Mass Airflow\",\n   \"unit\": \"kg/h\",\n   \"offset\": 4,\n   \"length\": 2,\n   \"mul\": 0.25,\n   \"dec\": 1\n  },\n  {\n   \"header\": \"TPS\",\n   \"unit\": \"%\",\n   \"length\": 2,\n   \"offset\": 27,\n   \"mul\": 0.1,\n   \"dec\": 0\n  },\n  {\n   \"header\": \"TPS Target\",\n   \"unit\": \"%\",\n   \"length\": 2,\n   \"offset\": 31,\n   \"mul\": 0.1\n  },\n  {\n   \"header\": \"Ignition Angle\",\n   \"unit\": \"\u00b0CRK\",\n   \"offset\": 10,\n   \"mul\": 0.1\n  },\n  {\n   \"header\": \"Intake Air Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 10,\n   \"mul\": 1,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Coolant Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 11,\n   \"mul\": 1,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Oil Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 12,\n   \"mul\": 1,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Radiator Temp\",\n   \"unit\": \"\u00b0C\",\n   \"offset\": 13,\n   \"mul\": 13,\n   \"add\": -48\n  },\n  {\n   \"header\": \"Exhaust Gas Temp\",\n   \"unit\": \"*C\",\n   \"offset\": 14,\n   \"max\": 1500\n  },\n  {\n   \"header\": \"Ambient Temp\",\n   \"unit\": \"*C\",\n   \"offset\": 15,\n   \"add\": -48,\n   \"max\": 160\n  },\n  {\n   \"header\": \"Battery Voltage\",\n   \"alias\": \"Battery\",\n   \"unit\": \"V\",\n   \"offset\": 16,\n   \"mul\": 0.1\n  },\n  {\n   \"header\": \"Master Power\",\n   \"unit\": \"V\",\n   \"offset\": 17,\n   \"mul\": 0.0391\n  },\n  {\n   \"header\": \"Slave Power\",\n   \"unit\": \"V\",\n   \"offset\": 18,\n   \"mul\": 0.0391\n  },\n  {\n   \"header\": \"Ambient Pressure\",\n   \"unit\": \"mbar\",\n   \"offset\": 19,\n   \"mul\": 3,\n   \"add\": 500\n  },\n  {\n   \"header\": \"Rel Open Cross Sec\",\n   \"unit\": \"%\",\n   \"offset\": 20,\n   \"length\": 2,\n   \"mul\": 0.0030518,\n   \"max\": 120\n  },\n  {\n   \"header\": \"Accel Pos 1\",\n   \"unit\": \"%\",\n   \"length\": 2,\n   \"offset\": 23,\n   \"mul\": 0.1\n  },\n  {\n   \"header\": \"Accel Pos 2\",\n   \"unit\": \"%\",\n   \"length\": 2,\n   \"offset\": 25,\n   \"mul\": 0.1\n  },\n  {\n   \"header\": \"Rear Tire Circumference\",\n   \"unit\": \"mm\",\n   \"x\": \"Rear Tire Width\",\n   \"y\": \"Rear Tire Aspect Ratio\",\n   \"z\": \"Rear Wheel Diameter\",\n   \"expr\": \"(2 * x * 0.01 * y + z * 25.4) * 3.1415\",\n   \"hidden\": true,\n   \"noLog\": true\n  },\n  {\n   \"header\": \"Drivetrain Ratio\",\n   \"x\": \"Rear Tire Circumference\",\n   \"y\": \"Final Drive Ratio\",\n   \"expr\": \"(x / y) * (60 / 1000000)\",\n   \"hidden\": true,\n   \"noLog\": true\n  }\n ]\n}"]];  // [nazwa, config.json] jak ecu_defs.h
+const S = { params: "Coolant Temp,Battery,Economy,Econ avg,Engine Speed,Speed,Intake Temp,Ignition,Throttle,Fuel Inj,Engine Load,Airflow,STFT 1,STFT 2,Fuel Usage,Fuel used,Trip 1,Trip 2,0-100 time", grid: 2, brightness: 255,
+  dim: 60, fade: 0, lock: false, flip: false, top: 26, graph: true, ecu: 0, demo: 0, logHz: 5, bootText: "BMW GAUGE", bootSub: "DS2 K-LINE",
+  apPass: "bmwgauge", wifiSsid: "", wifiPass: "" };
+const KEYMAP = { params: "params", grid: "grid", brightness: "brightness", dim: "dim", fade: "fade", lock: "lock", flip: "flip", top: "top", graph: "graph",
+  ecu: "ecu", demo: "demo", log_hz: "logHz", boot_text: "bootText", boot_sub: "bootSub", ap_pass: "apPass", wifi_ssid: "wifiSsid", wifi_pass: "wifiPass" };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const toBool = v => ["1", "on", "true", "tak"].includes(String(v));
+const toInt = v => parseInt(v, 10) || 0;
+function settingSet(key, val) {
+  val = String(val);
+  switch (key) {
+    case "params": if (!val) return "empty parameter list"; S.params = val; break;
+    case "grid": if (!["1", "2"].includes(val.trim())) return "grid: 1 albo 2"; S.grid = toInt(val); break;
+    case "brightness": S.brightness = clamp(toInt(val), 0, 255); break;
+    case "dim": S.dim = clamp(toInt(val), 0, 255); break;
+    case "fade": S.fade = clamp(toInt(val), 0, 3600); break;
+    case "lock": S.lock = toBool(val); break;
+    case "flip": S.flip = toBool(val); break;
+    case "top": S.top = clamp(toInt(val), 0, 40); break;
+    case "graph": S.graph = toBool(val); break;
+    case "ecu": {
+      const i = toInt(val);
+      if (i < 0 || i >= ECUS.length) return "ecu: 0-" + (ECUS.length - 1);
+      if (i !== S.ecu) { const e = ecuApply(i); if (e) return e; }
+      S.ecu = i; break;
+    }
+    case "demo": S.demo = val === "2" ? 2 : toBool(val) ? 1 : 0; break;
+    case "log_hz": S.logHz = clamp(toInt(val), 1, 10); break;
+    case "boot_text": if (val.length > 16) return "boot_text: max 16 znakow"; S.bootText = val; break;
+    case "boot_sub": if (val.length > 40) return "boot_sub: max 40 znakow"; S.bootSub = val; break;
+    case "ap_pass": if (val.length && (val.length < 8 || val.length > 63)) return "haslo: 8-63 znakow albo puste"; S.apPass = val; break;
+    case "wifi_ssid": S.wifiSsid = val; break;
+    case "wifi_pass": S.wifiPass = val; break;
+    default: return "unknown key: " + key;
+  }
+  return "";
+}
+const settingsObj = () => Object.fromEntries(Object.entries(KEYMAP).map(([k, f]) => [k, S[f]]));
+const settingsText = () => Object.entries(settingsObj()).map(([k, v]) =>
+  k + "=" + (typeof v === "boolean" ? +v : (k.endsWith("pass") && v ? "***" : v))).join("\n") + "\n";
+
+// ================= stan programu (app.h), czas symulacji w sekundach =================
+const app = { eng: new Engine(), configText: DEFAULT_CONFIG, configError: "", raw: new Uint8Array(25), rawLen: 0,
+  haveData: false, lastFrame: -1e9, screen: 0, shown: [], hist: [], histPos: 0, histCount: 0, frames: 0, errors: 0, lastErr: "no data yet" };
+let simT = 0, toastText = "", toastUntil = 0, noSignal = false;
+const linkOk = () => app.haveData && simT - app.lastFrame < 2 && !noSignal;
+const toast = (t, ms = 1500) => { toastText = t; toastUntil = performance.now() + ms; };
+function resolveShown() {
+  app.shown = S.params.split(",").map(n => app.eng.find(n.trim())).filter(i => i >= 0);
+  if (!app.shown.length) app.shown = app.eng.p.map((q, i) => q.hidden ? -1 : i).filter(i => i >= 0).slice(0, 4);
+  if (app.screen >= app.shown.length) app.screen = 0;
+}
+function afterLoad() { app.hist = app.eng.p.map(() => new Float32Array(W).fill(NaN)); app.histPos = app.histCount = 0; resolveShown(); }
+// zmiana komputera: config.json z definicji ECU, lista ekranow = wszystkie widoczne parametry
+function ecuApply(i) {
+  const e = configSave(ECUS[i][1]); if (e) return e;
+  const list = app.eng.p.filter(q => !q.hidden).map(q => q.name).join(",");
+  if (list) S.params = list;
+  app.screen = 0; resolveShown(); return "";
+}
+function configSave(text) {
+  const st = app.eng.stateJson(), e = app.eng.load(text);
+  if (e) return e;
+  app.configText = text; app.configError = ""; afterLoad();
+  try { localStorage.setItem("e36cfg", text); } catch (x) {}
+  return "";
+}
+const showScreen = i => { const n = app.shown.length; if (n) app.screen = ((i % n) + n) % n; };
+function onFrame(d, t, skipDt) {
+  const dt = app.haveData && !skipDt ? Math.min(t - app.lastFrame, 2) : 0;
+  app.raw = d; app.rawLen = d.length;
+  app.eng.step(d, d.length, t, dt);
+  app.haveData = true; app.lastFrame = t; app.frames++;
+  logFrame(d, t);
+}
+
+// ================= logger.cpp (w demo logi sa w pamieci przegladarki) =================
+const logs = [];
+let logCur = null, logManual = false, logLast = -1e9, lostSince = 0;
+const logActive = () => !!logCur;
+function logStart(manual) {
+  if (logCur) return true;
+  const name = (drive ? drive.date + "_" + clockStr().replace(/:/g, "") : "log_" + String(logs.length + 1).padStart(5, "0")) + ".bin";
+  logCur = { name, start: simT, clock: drive ? clockStr() : "", frames: [] }; logs.push(logCur);
+  logManual = manual; logLast = -1e9; lostSince = 0; return true;
+}
+function logStop() { logCur = null; }
+function logFrame(d, t) {
+  if (!logCur || t - logLast < 1 / S.logHz - 1e-6) return;
+  logLast = t; logCur.frames.push({ t: t - logCur.start, d: d.slice() });
+}
+function logLoop() {
+  if (!logCur) {
+    if (!linkOk()) return;
+    if (app.eng.p.some(q => !isNaN(q.autoLogPoint) && q.value >= q.autoLogPoint)) { logStart(false); toast("LOG ON"); }
+    return;
+  }
+  if (linkOk()) lostSince = 0; else if (!lostSince) lostSince = simT; else if (!logManual && simT - lostSince > 10) logStop();
+}
+const logSize = l => 10 + l.frames.length * (4 + 25);
+function logCsv(name) {
+  const l = logs.find(x => x.name === name); if (!l) return "no such log";
+  const e = new Engine(); if (e.load(app.configText)) e.load('{"ecuparam":[]}');
+  const cols = e.p.filter(q => !q.noLog);
+  let out = "czas," + cols.map(q => q.header + (q.unit ? " [" + q.unit + "]" : "")).join(",") + ",dane_hex\n";
+  const [h, m, s] = (l.clock || "0:0:0").split(":").map(Number);
+  let prev = 0, first = true;
+  for (const r of l.frames) {
+    const dt = first ? 0 : Math.min(r.t - prev, 2); first = false; prev = r.t;
+    e.step(r.d, r.d.length, r.t, dt);
+    const tt = h * 3600 + m * 60 + s + r.t;
+    const ts = l.clock ? [tt / 3600 % 24, tt / 60 % 60, tt % 60].map(x => String(Math.floor(x)).padStart(2, "0")).join(":") + "." + String(Math.floor(tt % 1 * 1000)).padStart(3, "0") : r.t.toFixed(3);
+    out += ts + "," + cols.map(q => isNaN(q.value) ? "" : q.value.toFixed(Math.max(0, q.dec))).join(",") + "," +
+      Array.from(r.d, b => b.toString(16).padStart(2, "0")).join(" ") + "\n";
+  }
+  return out;
+}
+
+// ================= ui.cpp: przycisk i menu =================
+let selSlot = 0;  // ktore pole siatki wybieramy
+let mode = "NORMAL", sel = 0, editIdx = 0, editPos = 0, lastInput = performance.now(), dimmed = false;
+const BRIGHT = [15, 30, 60, 100, 150, 200, 255].map(v => [String(v), v]);
+const ITEMS = [
+  ["BRIGHTNESS", BRIGHT, "brightness"], ["DIM BRIGHTNESS", BRIGHT, "dim"],
+  ["FADE TIME", [["OFF", 0], ["10 S", 10], ["30 S", 30], ["60 S", 60], ["2 MIN", 120], ["5 MIN", 300]], "fade"],
+  ["LOCK", [["OFF", 0], ["ON", 1]], "lock"], ["GRID", [["1", 1], ["2", 2]], "grid"], ["GRAPH", [["OFF", 0], ["ON", 1]], "graph"], ["ECU", ECUS.map((e, i) => [e[0], i]), "ecu"],
+  ["LOG RATE", [["1 HZ", 1], ["2 HZ", 2], ["5 HZ", 5], ["10 HZ", 10]], "log_hz"],
+  ["LOGGING", null, "log"], ["RESET PARAM", null, "reset"], ["RESET ALL TRIPS", null, "resetall"],
+  ["WIFI", null, "wifi"], ["DEMO", [["OFF", 0], ["DRIVE", 1], ["TEST 30 MIN", 2]], "demo"], ["RESTART", null, "restart"], ["EXIT", null, "exit"]];
+const curVal = it => +settingsObj()[it[2]];
+const optIdx = (it, v) => Math.max(0, it[1].findIndex(o => o[1] === v));
+const menuValue = i => { const it = ITEMS[i]; if (it[2] === "log") return logActive() ? "ON" : "OFF"; return it[1] ? it[1][optIdx(it, curVal(it))][0] : ""; };
+const visible = () => app.eng.p.map((q, i) => q.hidden ? -1 : i).filter(i => i >= 0);
+const wifiInfo = () => "AP BMW-GAUGE 192.168.4.1" + (S.wifiSsid ? "  " + S.wifiSsid + " ..." : "");
+function action(key) {
+  if (key === "log") { logActive() ? logStop() : logStart(true); toast(logActive() ? "LOG ON" : "LOG OFF"); }
+  else if (key === "reset") { if (app.shown.length) { const i = app.shown[app.screen % app.shown.length]; app.eng.reset(i); toast("RESET " + app.eng.p[i].name); } }
+  else if (key === "resetall") { app.eng.p.forEach((q, i) => app.eng.reset(i)); toast("ALL RESET"); }
+  else if (key === "wifi") mode = "WIFI";
+  else if (key === "restart") restart();
+  else if (key === "exit") mode = "NORMAL";
+}
+const names = () => S.params.split(",").map(n => n.trim()).filter(n => n && app.eng.find(n) >= 0);
+const slotName = k => S.grid === 2 ? (k ? "BOTTOM" : "TOP") : "";
+function selectCurrent() {
+  const v = visible(); sel = 0;
+  if (!app.shown.length) return;
+  sel = Math.max(0, v.indexOf(app.shown[(app.screen + selSlot) % app.shown.length]));
+}
+function handle(e) {
+  if (mode === "NORMAL") {
+    if (noDataScreen() && e !== "vlong") return;  // NO DATA: dziala tylko menu (5x)
+    if (e === "1") showScreen(app.screen + 1);
+    else if (e === "2") showScreen(app.screen - 1);
+    else if (e === "3") { runCommand("set grid=" + (S.grid === 1 ? 2 : 1)); toast("GRID " + S.grid); }
+    else if (e === "long" && app.shown.length) { selSlot = 0; selectCurrent(); mode = "SELECT"; }
+    else if (e === "vlong") { sel = 0; mode = "MENU"; }
+  } else if (mode === "SELECT") {
+    const v = visible(); if (!v.length) { mode = "NORMAL"; return; }
+    if (e === "1") sel = (sel + 1) % v.length;
+    else if (e === "2") sel = (sel + v.length - 1) % v.length;
+    else if (e === "vlong") mode = "NORMAL";
+    else if (e === "long" || e === "3") {  // przytrzymanie = wstaw do pola, 3x = zostaw bez zmian
+      if (e === "long") {
+        const list = names(), chosen = app.eng.p[v[sel]].name;
+        while (list.length < app.screen + S.grid) list.push(chosen);
+        list[(app.screen + selSlot) % list.length] = chosen;
+        runCommand("set params=" + list.join(","));
+      }
+      if (++selSlot < S.grid) selectCurrent(); else mode = "NORMAL";
+    }
+  } else if (mode === "MENU") {
+    if (e === "1") sel = (sel + 1) % ITEMS.length;
+    else if (e === "2") sel = (sel + ITEMS.length - 1) % ITEMS.length;
+    else if (e === "3" || e === "vlong") mode = "NORMAL";
+    else if (e === "long") { if (ITEMS[sel][1]) { editIdx = sel; editPos = optIdx(ITEMS[sel], curVal(ITEMS[sel])); mode = "EDIT"; } else action(ITEMS[sel][2]); }
+  } else if (mode === "EDIT") {
+    const it = ITEMS[editIdx], n = it[1].length;
+    if (e === "1") editPos = (editPos + 1) % n;
+    else if (e === "2") editPos = (editPos + n - 1) % n;
+    else if (e === "3" || e === "vlong") mode = "MENU";
+    else if (e === "long") { runCommand("set " + it[2] + "=" + it[1][editPos][1]); mode = "MENU"; }
+  } else if (mode === "WIFI") {
+    mode = "MENU";
+  }
+}
+function uiEvent(e, fromButton) {
+  if (e === "5" || e === "menu") e = "vlong";  // 5x = menu (wewnetrznie jak dawne "vlong")
+  if (!["1", "2", "3", "long", "vlong"].includes(e)) return;  // 4x nic nie robi
+  if (fromButton && dimmed && S.lock && e !== "2") return;
+  const was = dimmed; lastInput = performance.now(); dimmed = false;
+  if (fromButton && was && S.lock) return;
+  handle(e);
+}
+function uiLoop(now) { if (S.fade > 0 && mode === "NORMAL" && now - lastInput > S.fade * 1000) dimmed = true; }
+
+// ================= display.cpp =================
+const blink = p => Math.floor(performance.now() / p) & 1;
+const fmtVal = (q, v) => isNaN(v) ? "--" : (q.dec <= 0 ? String(Math.round(v)) : v.toFixed(q.dec));
+const fmt = i => fmtVal(app.eng.p[i], app.eng.p[i].value);
+const rightStr = (xr, y, s) => drawStr(xr - strWidth(s), y, s);
+const centerStr = (y, s) => drawStr(Math.trunc((W - strWidth(s)) / 2), y, s);
+const head = i => (app.eng.p[i].name + " " + app.eng.p[i].unit).toUpperCase().replace("ENGINE SPEED RPM", "ENGINE RPM");
+const histAt = (i, k) => app.hist[i][((app.histPos - app.histCount + k) % W + W) % W];
+function graph(i, x, y, w, h) {
+  const q = app.eng.p[i], n = Math.min(app.histCount, w);
+  let lo = q.min, hi = q.max;
+  if (isNaN(lo) || isNaN(hi)) {
+    let a = NaN, b = NaN;
+    for (let k = app.histCount - n; k < app.histCount; k++) { const v = histAt(i, k); if (isNaN(v)) continue; a = isNaN(a) ? v : Math.min(a, v); b = isNaN(b) ? v : Math.max(b, v); }
+    if (isNaN(lo)) lo = a; if (isNaN(hi)) hi = b;
+    if (isNaN(lo) || isNaN(hi)) return;
+    if (hi - lo < 1e-3) hi = lo + 1;
+  }
+  for (let k = 0; k < n; k++) {
+    const v = histAt(i, app.histCount - n + k); if (isNaN(v)) continue;
+    const bh = clamp(Math.trunc((v - lo) / (hi - lo) * h + 0.5), 1, h);
+    vline(x + w - n + k, y + h - bh, bh);
+  }
+  for (let xx = x; xx < x + w - n; xx += 2) drawPixel(xx, y + h - 1);
+}
+function fitCenter(s, x, w, y, fonts) {
+  for (const f of fonts) { setFont(f); if (strWidth(s) <= w) break; }
+  drawStr(x + Math.trunc((w - strWidth(s)) / 2), y, s);
+}
+// gorne S.top pikseli zaslania obudowa: wszystko w pasie T..T+H (jak w display.cpp)
+let T = 26, H = 38;
+const ascent = () => (font.d[13] << 24) >> 24;
+function fitRight(s, xr, w, y, h, fonts) {
+  for (const f of fonts) { setFont(f); if (strWidth(s) <= w) break; }
+  rightStr(xr, y + Math.trunc((h + ascent()) / 2), s);
+}
+// jedyny font ekranu: Visitor (font_visitor.h), V1 = litery 5 px ... V4 = 20 px, jak F w display.cpp
+const V1 = "visitor1", V2 = "visitor2", V3 = "visitor3", V4 = "visitor4", VM = "visitorm";
+const FS = { label: V1, small: V1, val: V2, mid: V3, big: V4, row: VM };
+const asc = f => { setFont(f); return ascent(); };
+// stala szerokosc miejsca na wartosc jak valW() w display.cpp: zawsze jak "9999"
+const valW = (i, v) => Math.max(strWidth("9999"), strWidth(v));
+function cell(i, x, y, w, h, vw) {
+  const F = FS, v = fmt(i);
+  if (!S.graph) {
+    setFont(F.row); const sw = strWidth(v), bw = Math.max(vw, sw);
+    drawStr(x + w - bw + Math.trunc((bw - sw) / 2), y + Math.trunc((h + ascent()) / 2), v);
+    setFont(F.label); let hd = head(i);
+    while (hd.length > 1 && strWidth(hd) > w - bw - 4) hd = hd.slice(0, -1);
+    drawStr(x, y + Math.trunc((h + ascent()) / 2), hd); return;
+  }
+  const lb = y + asc(F.small);
+  setFont(F.small); drawStr(x, lb, head(i));
+  setFont(F.val);
+  const gh = y + h - 3 - (lb + 2);
+  drawStr(x + w - vw + Math.trunc((vw - strWidth(v)) / 2), lb + 2 + gh, v);
+  graph(i, x, lb + 2, w - vw - 4, gh);
+}
+function single(i) {
+  const q = app.eng.p[i], F = FS;
+  if (!S.graph) {
+    const l1 = T + asc(F.label) + 1, l2 = l1 + asc(F.small) + 3;
+    setFont(F.label); centerStr(l1, head(i));
+    setFont(F.small); centerStr(l2, "MAX " + fmtVal(q, q.vmax) + "  MIN " + fmtVal(q, q.vmin));
+    const bf = asc(F.big) <= T + H - 2 - l2 - 2 ? F.big : F.mid;
+    fitCenter(fmt(i), 0, W, T + H - 2, [bf, F.mid]); return;
+  }
+  const as = asc(F.small), l1 = T + as + 1, l2 = l1 + as + 2;
+  const hd = head(i), mm = "MAX " + fmtVal(q, q.vmax) + " MIN " + fmtVal(q, q.vmin), v = fmt(i);
+  setFont(F.small); drawStr(0, l1, hd); drawStr(0, l2, mm);
+  setFont(F.mid); if (valW(i, v) > W - 30) setFont(F.val);
+  const vw = valW(i, v), gy = l2 + 3;
+  drawStr(W - vw + Math.trunc((vw - strWidth(v)) / 2), T + H - 1, v);
+  graph(i, 0, gy, W - vw - 4, T + H - gy);
+}
+function drawNoData() {
+  const m = T + Math.trunc(H / 2);
+  setFont(V1); centerStr(app.configError ? m - 2 : m + 2, "K-LINE NO DATA");
+  if (app.configError) centerStr(m + 8, "CONFIG ERROR");
+}
+function drawWarning(i) {
+  if (!blink(300)) return;
+  const q = app.eng.p[i], m = T + Math.trunc(H / 2);
+  drawBox(0, 0, W, 64); color = 0; drawBox(2, T + 2, W - 4, H - 4); color = 1;
+  drawFrame(4, T + 4, W - 8, H - 8);
+  if (q.warningString) {
+    for (const f of [V2, V1]) { setFont(f); if (strWidth(q.warningString) <= W - 12) break; }
+    centerStr(m + Math.trunc((ascent() + 1) / 2), q.warningString);
+  }
+  else { setFont(V1); centerStr(m - 4, head(i)); fitCenter(fmt(i), 6, W - 12, m + 9, [V2, V1]); }
+}
+// flashPoint (shift light): caly widoczny ekran to duzy napis SHIFT, pulsuje negatywem ok. 5 razy na sekunde
+function drawShift() {
+  color = 0; drawBox(0, 0, W, 64);
+  const neg = blink(100);
+  if (neg) { color = 1; drawBox(0, T, W, H); }
+  color = neg ? 0 : 1;
+  setFont(V4); centerStr(T + Math.trunc((H + asc(V4)) / 2), "SHIFT");
+  color = 1;
+}
+const HINT = "1X 2X HOLD=OK 3X=BACK";
+function list(title, count, s, label, value) {
+  setFont(V1); drawStr(0, T + 7, title); rightStr(W, T + 7, (s + 1) + "/" + count);
+  for (let x = 0; x < W; x += 2) drawPixel(x, T + 10);
+  const rows = Math.max(1, Math.trunc((H - 11) / 9)), first = clamp(s - 1, 0, Math.max(0, count - rows));
+  for (let r = 0; r < rows && first + r < count; r++) {
+    const i = first + r, y = T + 19 + r * 9;
+    if (i === s) { drawBox(0, y - 7, W, 9); color = 0; }
+    drawStr(2, y, label(i)); rightStr(W - 2, y, value(i)); color = 1;
+  }
+}
+function drawUi() {
+  if (mode === "MENU") list("MENU", ITEMS.length, sel, i => ITEMS[i][0], menuValue);
+  else if (mode === "SELECT") { const v = visible(); list("SELECT " + slotName(selSlot), v.length, sel, k => head(v[k]), k => fmt(v[k])); }
+  else if (mode === "WIFI") {
+    setFont(V1);
+    drawStr(0, T + 8, ("NET  " + (S.wifiSsid || "-")).slice(0, Math.trunc(W / 6)));
+    drawStr(0, T + 17, S.wifiSsid ? "     NOT CONNECTED" : "");
+    drawStr(0, T + 26, "AP   BMW-GAUGE"); drawStr(0, T + 35, "PASS " + (S.apPass || "- (OPEN)"));
+  }
+  else if (mode === "EDIT") {
+    setFont(V1); drawStr(0, T + 7, ITEMS[editIdx][0]);
+    for (let x = 0; x < W; x += 2) drawPixel(x, T + 10);
+    const val = "< " + ITEMS[editIdx][1][editPos][0] + " >";
+    setFont(V2); if (strWidth(val) > W - 8) setFont(V1);
+    const w = strWidth(val) + 12, a = ascent();
+    drawFrame(Math.trunc((W - w) / 2), T + 13, w, 15); centerStr(T + 20 + Math.trunc(a / 2), val);
+    setFont(V1); centerStr(T + H - 1, HINT);
+  }
+}
+// ekran startowy jak drawSplash() w display.cpp (t = ms od startu)
+const SPLASH_MS = 2600;
+let lostAt = 0;  // od kiedy brak danych (performance.now)
+// po starcie i po zgubieniu danych najpierw liczniki, NO DATA po 10 s
+const noDataScreen = () => !app.shown.length || (!linkOk() && performance.now() - Math.max(lostAt, splashAt + SPLASH_MS) > 10000);
+let splashAt = performance.now();
+const restart = () => { splashAt = performance.now(); mode = "NORMAL"; };
+function drawSplash(t) {
+  const txt = S.bootText.toUpperCase(), n = Math.min(txt.length, Math.floor(t / 70) + 1);
+  for (const f of [V3, V2, V1]) { setFont(f); if (strWidth(txt) <= W) break; }
+  const w = strWidth(txt), a = ascent(), x0 = Math.trunc((W - w) / 2);
+  drawStr(x0, T + 15, txt.slice(0, n));
+  if (n < txt.length && blink(120)) drawBox(x0 + strWidth(txt.slice(0, n)) + 1, T + 15 - a, Math.max(2, Math.trunc(a / 2)), a);
+  setFont(V1);
+  if (t > 500) centerStr(T + 24, S.bootSub);
+  const f = t < 600 ? 0 : t < 1300 ? (t - 600) / 700 : t < 2000 ? (2000 - t) / 700 : 0;
+  const segs = Math.trunc(W / 8), lit = Math.trunc(f * segs + 0.5);
+  for (let i = 0; i < segs; i++) { const x = i * 8 + 1; if (i < lit) drawBox(x, T + 28, 6, 6); else drawPixel(x + 2, T + 33); }
+  for (let i = 0; i <= 4; i++) vline(Math.trunc(i * (W - 1) / 4), T + 35, 3);
+  if (t >= 2000) {
+    color = 0; drawBox(0, T + 18, W, H - 18); color = 1;
+    setFont(V2); if (blink(150) || t > 2300) centerStr(T + 32, "READY");
+  }
+}
+function displayDraw() {
+  fb.fill(0); color = 1; T = S.top; H = 64 - T;
+  const ts = performance.now() - splashAt;
+  if (linkOk()) lostAt = 0; else if (!lostAt) lostAt = performance.now();
+  if (ts < SPLASH_MS) { drawSplash(ts); return; }
+  let flash = false;
+  if (mode !== "NORMAL") drawUi();
+  else if (noDataScreen()) drawNoData();
+  else {
+    const n = app.shown.length;
+    let vw = 0; setFont(S.graph ? FS.val : FS.row);
+    for (let k = 0; k < S.grid; k++) { const i = app.shown[(app.screen + k) % n]; vw = Math.max(vw, valW(i, fmt(i))); }
+    for (let k = 0; k < S.grid; k++) {
+      const i = app.shown[(app.screen + k) % n];
+      if (S.grid === 1) single(i);
+      else cell(i, 0, T + k * Math.trunc(H / 2), W, Math.trunc(H / 2), vw);
+    }
+    const warn = [];
+    app.eng.p.forEach((q, i) => {
+      if (isNaN(q.value)) return;
+      if (!isNaN(q.warningPoint) && q.value >= q.warningPoint) warn.push(i);
+      if (!isNaN(q.flashPoint) && q.value >= q.flashPoint) flash = true;
+    });
+    if (warn.length) drawWarning(warn[Math.floor(performance.now() / 2000) % warn.length]);
+    if (flash) drawShift();
+  }
+  if (performance.now() < toastUntil) {
+    setFont(V1);
+    const w = strWidth(toastText) + 8, x = Math.trunc((W - w) / 2);
+    const m = T + Math.trunc(H / 2);
+    color = 0; drawBox(x - 1, m - 9, w + 2, 18); color = 1;
+    drawFrame(x, m - 8, w, 16); drawStr(x + 4, m + 3, toastText);
+  }
+}
+
+// ================= main.cpp: komendy i JSON =================
+const HELP = "commands:\n  live            current values (JSON)\n  list            parameters from config.json\n  get             settings\n" +
+  "  set KEY=VALUE   change a setting (saved immediately)\n  next | prev | show N | grid 1|2\n" +
+  "  btn 1|2|3|long|5   remote button (long = hold, 5 = menu)\n  reset NAME | reset all   min/max, trip, averages\n" +
+  "  log start|stop|list\n  config          config.json errors, config default = restore default\n  raw | wifi | reboot\n" +
+  "settings: params grid brightness dim fade lock flip top graph ecu demo log_hz ap_pass wifi_ssid wifi_pass\n" +
+  "button: 1x next, 2x back, 3x grid, hold pick/OK, 5x menu, 10 s restart\n";
+function runCommand(line) {
+  line = String(line).trim(); if (!line) return "";
+  const sp = line.indexOf(" ");
+  const cmd = (sp < 0 ? line : line.slice(0, sp)).toLowerCase(), arg = sp < 0 ? "" : line.slice(sp + 1).trim();
+  if (cmd === "help" || cmd === "?") return HELP;
+  if (cmd === "live") return liveJson();
+  if (cmd === "get") return settingsText();
+  if (cmd === "list") return app.eng.p.map((q, i) => i + ". " + q.header + (q.alias ? " (" + q.alias + ")" : "") + " = " + fmtVal(q, q.value) + " " + q.unit + (q.hidden ? " [ukryty]" : "")).join("\n") + "\n";
+  if (cmd === "next") { showScreen(app.screen + 1); return "parameter " + (app.screen + 1); }
+  if (cmd === "prev") { showScreen(app.screen - 1); return "parameter " + (app.screen + 1); }
+  if (cmd === "show") { showScreen(toInt(arg) - 1); return "parameter " + (app.screen + 1); }
+  if (cmd === "grid") return runCommand("set grid=" + arg);
+  if (cmd === "btn") { uiEvent(arg, false); return "OK"; }
+  if (cmd === "reset") {
+    if (arg === "all") { app.eng.p.forEach((q, i) => app.eng.reset(i)); return "wszystko wyzerowane"; }
+    const i = app.eng.find(arg); if (i < 0) return "ERROR: no parameter " + arg;
+    app.eng.reset(i); return "wyzerowany: " + arg;
+  }
+  if (cmd === "log") {
+    if (arg === "start") { logStart(true); return "log ON"; }
+    if (arg === "stop") { logStop(); return "log OFF"; }
+    return logListJson();
+  }
+  if (cmd === "config") {
+    if (arg === "default") { const e = configSave(ECUS[S.ecu][1]); return e ? "ERROR: " + e : "default config.json restored: " + ECUS[S.ecu][0]; }
+    return app.configError ? "ERROR config.json: " + app.configError : "config.json OK, parameters: " + app.eng.p.length;
+  }
+  if (cmd === "raw") return Array.from(app.raw.subarray(0, app.rawLen), b => b.toString(16).padStart(2, "0")).join(" ") + " ";
+  if (cmd === "wifi") return wifiInfo();
+  if (cmd === "reboot") { restart(); return "restart (in the demo: boot screen only)"; }
+  if (cmd === "set") {
+    const eq = arg.indexOf("="); if (eq < 0) return "ERROR: set KEY=VALUE";
+    const key = arg.slice(0, eq).trim(), val = arg.slice(eq + 1).trim();
+    const err = settingSet(key, val); if (err) return "ERROR: " + err;
+    if (key === "params") resolveShown();
+    return "OK " + key + (key.startsWith("wifi_") || key === "ap_pass" ? " (applies after restart)" : "");
+  }
+  return "ERROR: unknown command, type help";
+}
+function liveJson() {
+  return JSON.stringify({ link: linkOk() ? 1 : 0, demo: S.demo, log: logActive() ? 1 : 0, scr: app.screen, nscr: app.shown.length,
+    grid: S.grid, top: S.top, flip: S.flip ? 1 : 0, w: W, fr: app.frames, er: app.errors, err: app.lastErr,
+    v: app.eng.p.map(q => isNaN(q.value) ? null : +q.value.toFixed(3)),
+    raw: Array.from(app.raw.subarray(0, app.rawLen), b => b.toString(16).padStart(2, "0")).join("") });
+}
+const logListJson = () => JSON.stringify({ files: logs.map(l => ({ name: l.name, size: logSize(l) })), active: logActive(),
+  used: logs.reduce((s, l) => s + logSize(l), 0), total: 2031616 });
+
+// ================= web.cpp: podstawione API dla strony z telefonu =================
+const realFetch = window.fetch.bind(window);
+const resp = r => ({ ok: true, json: async () => JSON.parse(r), text: async () => r, arrayBuffer: async () => r });
+window.fetch = async (url, opt = {}) => {
+  const post = (opt.method || "GET") === "POST", u = new URL(url, "http://x"), path = u.pathname;
+  if (path === "/api/live") return resp(liveJson());
+  if (path === "/api/oled") return resp(fb.slice().buffer);
+  if (path === "/api/cmd") return resp(runCommand(opt.body || ""));
+  if (path === "/api/time") return resp("OK");
+  if (path === "/api/config" && !post) return resp(app.configText);
+  if (path === "/api/config") { const e = configSave(opt.body || ""); return resp(JSON.stringify(e ? { ok: false, err: e } : { ok: true })); }
+  if (path === "/api/logs") return resp(logListJson());
+  if (path === "/api/log") return resp(logCsv(u.searchParams.get("name")));
+  if (path === "/api/log/delete") { const i = logs.findIndex(l => l.name === u.searchParams.get("name")); if (i >= 0) { if (logs[i] === logCur) logStop(); logs.splice(i, 1); } return resp("OK"); }
+  if (path === "/api/settings" && !post)
+    return resp(JSON.stringify({ settings: settingsObj(), params: app.eng.p.map(q => ({ h: q.header, n: q.name, u: q.unit, d: q.dec, hidden: q.hidden })),
+      ecus: ECUS.map(e => e[0]), config_error: app.configError, wifi: wifiInfo(), w: W }));
+  if (path === "/api/settings") {
+    let errs = "";
+    for (const [k, v] of Object.entries(JSON.parse(opt.body))) { const e = settingSet(k, typeof v === "boolean" ? (v ? "1" : "0") : v); if (e) errs += e + "; "; }
+    if ("params" in JSON.parse(opt.body)) app.screen = 0;  // nowa lista: od gory
+    resolveShown();
+    return resp(JSON.stringify(errs ? { ok: false, err: errs } : { ok: true }));
+  }
+  return resp("404");
+};
+window.confirm = () => true;  // w podgladzie artefaktu okna dialogowe sa zablokowane
+// link "CSV" na stronie z telefonu: w demo pokazujemy tresc zamiast pobierania (pobieranie w artefakcie jest zablokowane)
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a[href^='/api/log?']"); if (!a) return;
+  e.preventDefault();
+  const name = new URL(a.getAttribute("href"), "http://x").searchParams.get("name");
+  $("csvName").textContent = name.replace(".bin", ".csv"); $("csvText").value = logCsv(name); $("csvBox").hidden = false;
+});
+
+// ================= odtwarzanie logu =================
+const $ = id => document.getElementById(id);
+const cv = $("simOled"), cx = cv.getContext("2d");
+let drives = [], drive = null, idx = 0, playing = true, speed = 1, lastReal = null, tHist = -1, skipNext = true;
+let forceHot = false, forceVolt = false;
+const T_COLD = 273.15 - 4.5, K_PLYN = 232 / 23, BETA = Math.log(K_PLYN / (46.5 / 208.5)) / (1 / T_COLD - 1 / (273.15 + 92));
+const ntcRaw = (t, kc) => { const k = kc * Math.exp(BETA * (1 / (t + 273.15) - 1 / T_COLD)); return Math.round(255 * k / (1 + k)); };
+const frameAt = i => drive.bytes.subarray(i * 25, i * 25 + 25);
+function seek(t) {
+  simT = t; idx = 0; while (idx < drive.t.length && drive.t[idx] < t) idx++;
+  skipNext = true; app.histCount = 0; app.histPos = 0; tHist = -1;
+}
+function loadDrive(i) {
+  drive = drives[i];
+  if (!drive.bytes) drive.bytes = Uint8Array.from(atob(drive.f), c => c.charCodeAt(0));
+  drive.date = drive.date || drive.file.slice(5, 13);
+  $("seek").max = drive.t[drive.t.length - 1];
+  app.frames = 0; logStop();
+  seek(i === 0 ? 55 : 0);  // pierwsza jazda: start ok. 20 s przed przyspieszeniem o 20:16
+  app.lastFrame = simT;     // zmiana logu to nie utrata sygnalu: bez NO DATA przed pierwsza ramka
+  $("src").textContent = "Source: " + drive.file + " (" + drive.t.length + " DS2 reads).";
+}
+function clockStr() {
+  const [h, m, s] = drive.start.split(":").map(Number), t = h * 3600 + m * 60 + s + Math.floor(simT);
+  return [t / 3600 % 24, t / 60 % 60, t % 60].map(x => String(Math.floor(x)).padStart(2, "0")).join(":");
+}
+function tick(now) {
+  if (drive) {
+    if (playing && lastReal !== null) simT += Math.min(now - lastReal, 250) / 1000 * speed;
+    lastReal = now;
+    while (idx < drive.t.length && drive.t[idx] <= simT) {
+      if (!noSignal) {
+        const d = frameAt(idx).slice();
+        if (forceHot) d[7] = ntcRaw(115, K_PLYN);
+        if (forceVolt) d[16] = 108;
+        onFrame(d, drive.t[idx], skipNext); skipNext = false;
+      } else { app.errors++; app.lastErr = "no echo (L9637D/power?)"; skipNext = true; }
+      idx++;
+    }
+    if (idx >= drive.t.length) seek(0);  // od razu od poczatku, bez przerwy (inaczej NO DATA)
+    if (!linkOk() && app.haveData) app.eng.noData();
+    if (linkOk() && simT - tHist >= 16 / W) {  // HIST_MS = 16000 / OLED_W
+      tHist = simT;
+      app.eng.p.forEach((q, k) => { app.hist[k][app.histPos] = q.value; });
+      app.histPos = (app.histPos + 1) % W; if (app.histCount < W) app.histCount++;
+    }
+    logLoop();
+    if (document.activeElement !== $("seek")) $("seek").value = simT;
+    $("clock").textContent = clockStr();
+  }
+  uiLoop(now);
+  displayDraw();
+  render();
+  $("simMode").textContent = mode === "NORMAL" ? (dimmed ? "DIMMED" + (S.lock ? ", LOCKED (2X)" : "") : "") : mode;
+  requestAnimationFrame(tick);
+}
+// Rysuje tylko, gdy obraz sie zmienil, bez shadowBlur (tysiace prostokatow z cieniem 60 razy/s migotaly).
+// Poswiata OLED to filtr CSS na calym canvasie.
+let lastKey = "";
+function render() {
+  const on = $("oledCol").value, bright = 0.3 + 0.7 * (dimmed ? S.dim : S.brightness) / 255;
+  let h = 0;
+  for (let i = 0; i < fb.length; i++) h = (h * 31 + fb[i]) | 0;
+  const key = [h, on, bright, S.flip, W, S.top].join("|");
+  if (key === lastKey) return;
+  lastKey = key;
+  // tylko widoczny pas: gorne S.top px zaslania obudowa (jak na wskazniku w obudowie)
+  if (cv.height !== H * 4) { cv.height = H * 4; cv.style.aspectRatio = W / H; }
+  cv.style.filter = "drop-shadow(0 0 3px " + on + ")";
+  cx.globalAlpha = 1; cx.fillStyle = "#000"; cx.fillRect(0, 0, W * 4, H * 4);
+  cx.globalAlpha = bright; cx.fillStyle = on;
+  for (let p = 0; p < 8; p++) for (let x = 0; x < W; x++) {
+    const b = fb[p * W + x]; if (!b) continue;
+    for (let i = 0; i < 8; i++) if (b >> i & 1) {
+      const y = p * 8 + i; if (y < T) continue;
+      const X = S.flip ? W - 1 - x : x, Y = S.flip ? 63 - y : y - T;
+      cx.fillRect(X * 4, Y * 4, 3.4, 3.4);
+    }
+  }
+  cx.globalAlpha = 1;
+}
+
+// rozmiar ekranu jak srodowiska w platformio.ini: gauge (128x64 SSD1309) / gauge_256 (256x64 SSD1322)
+function setSize(w) {
+  W = w; fb = new Uint8Array(W * 8);
+  app.hist = app.eng.p.map(() => new Float32Array(W).fill(NaN)); app.histPos = 0; app.histCount = 0;
+  cv.width = W * 4; cv.style.aspectRatio = W / H; lastKey = "";
+}
+$("oledSize").onchange = e => setSize(+e.target.value);
+
+// przycisk jak readButton() w ui.cpp: klikniecia (350 ms), przytrzymanie > 0,7 s = wybor/OK, 5x = menu
+const btn = $("btnHw"), fill = btn.querySelector(".fill");
+let downAt = 0, holdTimer = null, vlongDone = false, clicks = 0, clickTimer = null, handled = false;
+function press() {
+  downAt = performance.now(); vlongDone = false; clearInterval(holdTimer); clearTimeout(clickTimer);
+  holdTimer = setInterval(() => {
+    const held = performance.now() - downAt;
+    fill.style.width = Math.min(100, held / 7) + "%";  // pelny pasek = 0,7 s = przytrzymanie
+    if (held > 10000 && !vlongDone) { vlongDone = true; restart(); }  // 10 s = restart
+
+  }, 50);
+}
+function release() {
+  if (!holdTimer) return;
+  clearInterval(holdTimer); holdTimer = null; fill.style.width = "0"; handled = true;
+  const held = performance.now() - downAt;
+  if (vlongDone) return;  // po restarcie 10 s puszczenie nic nie robi
+  if (held > 700) { clicks = 0; uiEvent("long", true); return; }
+  click();
+}
+function click() {
+  clicks++; clearTimeout(clickTimer);
+  clickTimer = setTimeout(() => { const c = clicks; clicks = 0; uiEvent(c >= 5 ? "5" : String(c), true); }, 350);  // 4x: nic
+}
+btn.addEventListener("pointerdown", e => { if (e.button === 0) { try { btn.setPointerCapture(e.pointerId); } catch (x) {} press(); } });
+btn.addEventListener("contextmenu", e => e.preventDefault());
+btn.addEventListener("pointerup", release);
+btn.addEventListener("pointercancel", release);
+btn.addEventListener("click", () => { if (handled) { handled = false; return; } click(); });
+
+$("play").onclick = () => { playing = !playing; $("play").innerHTML = playing ? "&#10074;&#10074; Pause" : "&#9654; Play"; };
+$("speed").onchange = e => speed = +e.target.value;
+$("seek").oninput = e => seek(+e.target.value);
+$("drive").onchange = e => loadDrive(+e.target.value);
+$("tNoSig").onchange = e => noSignal = e.target.checked;
+$("tHot").onchange = e => forceHot = e.target.checked;
+$("tVolt").onchange = e => forceVolt = e.target.checked;
+$("csvClose").onclick = () => { $("csvBox").hidden = true; };
+
+// start: zapisany w przegladarce config.json albo domyslny
+(() => {
+  let saved = null; try { saved = localStorage.getItem("e36cfg"); } catch (x) {}
+  if (saved && !app.eng.load(saved)) app.configText = saved;
+  else { const e = app.eng.load(DEFAULT_CONFIG); if (e) app.configError = e; }
+  setSize(128); afterLoad();
+})();
+
+// do testow zgodnosci z U8g2 (tools/u8g2_ref.c) i silnika
+window.__simTest = { get fb() { return fb; }, get W() { return W; }, S, uiEvent, restart, setSize, F, setFont, drawStr, strWidth, drawBox, drawFrame, drawLine, setColor: c => { color = c; }, Engine, app };
+requestAnimationFrame(tick);
+fetch_frames();
+async function fetch_frames() {
+  try {
+    drives = window.__FRAMES || await (await realFetch("frames.json")).json();
+    $("drive").innerHTML = drives.map((d, i) => '<option value="' + i + '">' + d.name + "</option>").join("");
+    loadDrive(0);
+  } catch (e) {
+    app.lastErr = "frames.json not loaded";
+  }
+}
+})();
+</script>
+<script>
+
+const $=id=>document.getElementById(id);
+let cfg=null,P=[],live=null,tab='live',scr=[];
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+ tab=b.dataset.tab;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll('section').forEach(s=>s.classList.toggle('hide',s.id!==tab));
+ if(tab==='logs')loadLogs();if(tab==='cfgt'&&!$('cfgtxt').value)loadTxt();});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+async function cmd(c){const r=await fetch('/api/cmd',{method:'POST',body:c});const t=await r.text();log('> '+c+'\n'+t);return t}
+function log(t){const c=$('conout');c.textContent+=t+'\n';c.scrollTop=1e9}
+async function send(e){e.preventDefault();const v=$('cin').value;$('cin').value='';if(v)await cmd(v)}
+function f(i,v){return v===null||v===undefined?'--':Number(v).toFixed(Math.max(0,P[i]?P[i].d:1))}
+let seeking=false;
+const mmss=s=>{s=Math.floor(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+let pollT=null;function poll1(){clearTimeout(pollT);poll()}
+async function poll(){
+ try{
+  live=await (await fetch('/api/live')).json();
+  $('dot').className='dot '+(live.link?'ok':'bad');
+  $('st').innerHTML=(live.link?'Connected to DME':esc(live.err))
+   +' · frames '+live.fr+' · errors '+live.er+(live.demo?' · <b>demo</b>':'')+(live.log?' · <b>log</b>':'')
+   +(cfg&&cfg.config_error?' · <span class="err">config: '+esc(cfg.config_error)+'</span>':'');
+  $('scrn').textContent='Parameter '+(live.scr+1)+'/'+live.nscr+' · grid '+live.grid;
+  if(P.length&&live.v.length===P.length){$('vals').innerHTML=P.map((p,i)=>p.hidden?'':'<div class="cell"><div class="l">'+esc(p.n)
+   +'<button onclick="if(confirm(\'Reset '+esc(p.n)+'?\'))cmd(\'reset '+esc(p.h)+'\')" aria-label="Reset" title="Reset min/max">↺</button></div><span class="val">'
+   +f(i,live.v[i])+'</span> <span class="u">'+esc(p.u)+'</span></div>').join('')}
+  else if(P.length)loadCfg();
+  const dm=live.demo&&live.dlen!==undefined;$('demobox').classList.toggle('hide',!dm);
+  if(dm){$('dname').textContent=live.demo==2?'Demo: 30 min test':'Demo: recorded drive';
+   $('dplay').innerHTML=live.dplay?'❚❚ Pause':'▶ Play';$('dspd').value=String(live.dspd);
+   if(!seeking){$('dseek').max=live.dlen;$('dseek').value=live.dpos;$('dtime').textContent=mmss(live.dpos)+' / '+mmss(live.dlen)}}
+  $('raw').textContent='Raw bytes: '+(live.raw.match(/../g)||[]).join(' ');
+  if(tab==='live')await oled();
+ }catch(e){$('dot').className='dot bad';$('st').textContent='No connection to the gauge'}
+ clearTimeout(pollT);pollT=setTimeout(poll,document.hidden?2000:300);
+}
+async function oled(){
+ // tylko widoczny pas (gorne "top" px zaslania obudowa); przy flip bufor jest obrocony o 180 st.
+ const b=new Uint8Array(await (await fetch('/api/oled')).arrayBuffer()), w=b.length/8, cv=$('oled');
+ const t=live.top||0, h=64-t, f=live.flip;
+ if(cv.width!==w*4||cv.height!==h*4){cv.width=w*4;cv.height=h*4;$('ores').textContent='OLED '+w+'×'+h+' (visible)'}
+ const c=cv.getContext('2d');c.fillStyle='#000';c.fillRect(0,0,w*4,h*4);c.fillStyle='#ffd21f';
+ for(let p=0;p<8;p++)for(let x=0;x<w;x++){const v=b[p*w+x];if(!v)continue;
+  for(let i=0;i<8;i++)if(v>>i&1){const X=f?w-1-x:x,Y=(f?63-(p*8+i):p*8+i)-t;if(Y>=0)c.fillRect(X*4,Y*4,3,3)}}
+}
+
+// ---- parametry na ekranie ----
+function opt(list,sel){return list.map(([k,t])=>'<option value="'+esc(k)+'"'+(k===sel?' selected':'')+'>'+esc(t)+'</option>').join('')}
+function drawScr(){
+ const vo=P.filter(p=>!p.hidden).map(p=>[p.n,p.n+' '+p.u]);
+ $('slist').innerHTML=scr.map((k,i)=>'<div class="srow"><span class="n">'+(i+1)+'.</span><select onchange="scr['+i+']=this.value">'+opt(vo,k)+'</select>'
+  +'<button onclick="mv('+i+',-1)">↑</button><button onclick="mv('+i+',1)">↓</button><button onclick="scr.splice('+i+',1);drawScr()">✕</button>'
+  +'<button onclick="cmd(\'show '+(i+1)+'\')">Show</button></div>').join('');
+}
+function mv(i,d){const j=i+d;if(j<0||j>=scr.length)return;[scr[i],scr[j]]=[scr[j],scr[i]];drawScr()}
+function addScr(){const v=P.filter(p=>!p.hidden);if(scr.length<16&&v.length){scr.push(v[0].n);drawScr()}}
+async function post(o){return (await fetch('/api/settings',{method:'POST',body:JSON.stringify(o)})).json()}
+async function saveScr(){const r=await post({params:scr.join(','),grid:$('grid').value});
+ $('smsg').innerHTML=r.ok?'<span class="okc">Saved</span>':'<span class="err">'+esc(r.err)+'</span>'}
+
+// ---- config.json ----
+async function loadTxt(){$('cfgtxt').value=await (await fetch('/api/config')).text();$('cmsg').textContent=''}
+async function saveCfg(){const r=await (await fetch('/api/config',{method:'POST',body:$('cfgtxt').value})).json();
+ $('cmsg').innerHTML=r.ok?'<span class="okc">Saved and loaded</span>':'<span class="err">Error: '+esc(r.err)+'</span>';if(r.ok)loadCfg()}
+async function defCfg(){if(!confirm('Restore the default config.json?'))return;$('cmsg').textContent=await cmd('config default');loadTxt();loadCfg()}
+
+// ---- logi ----
+async function loadLogs(){
+ const r=await (await fetch('/api/logs')).json();
+ $('lstat').textContent=(r.active?'Logging · ':'')+'Used '+Math.round(r.used/1024)+' / '+Math.round(r.total/1024)+' KB';
+ $('lbar').style.width=(100*r.used/r.total)+'%';
+ const rows=r.files.sort((a,b)=>a.name<b.name?1:-1).map(x=>'<tr><td><input type="checkbox" class="lsel" data-n="'+esc(x.name)+'" aria-label="Select '+esc(x.name)+'"></td>'
+  +'<td>'+esc(x.name)+'</td><td>'+Math.round(x.size/1024)+' KB</td><td><a href="/api/log?name='+encodeURIComponent(x.name)+'">CSV</a></td></tr>').join('');
+ $('ltab').innerHTML=rows?'<tr><td><input type="checkbox" aria-label="Select all" onchange="document.querySelectorAll(\'.lsel\').forEach(c=>c.checked=this.checked)"></td><td class="sub" colspan="3">select all</td></tr>'+rows
+  :'<tr><td class="sub">No logs</td></tr>';
+}
+// usuwa zaznaczone logi (po jednym zapytaniu na plik)
+async function delSel(){const n=[...document.querySelectorAll('.lsel:checked')].map(c=>c.dataset.n);
+ if(!n.length){alert('Select logs to delete');return}
+ if(!confirm('Delete '+n.length+' selected log(s)? This cannot be undone.'))return;
+ for(const x of n)await fetch('/api/log/delete?name='+encodeURIComponent(x),{method:'POST'});loadLogs()}
+
+// ---- ustawienia ----
+const FIELDS=[['ecu','Engine computer (ECU)','ecu'],['brightness','Brightness (0–255)','number'],['dim','Dimmed brightness','number'],
+ ['fade','Dim after (s, 0 = never)','number'],['lock','Lock (unlock with 2×)','checkbox'],
+ ['log_hz','Log rate (1–10 Hz)','number'],['flip','Screen rotated 180°','checkbox'],['top','Hidden pixels at top (26 ≈ 11 mm, 0 = full screen)','number'],
+ ['graph','Graph (bars) under value','checkbox'],
+ ['demo','Demo mode',[[0,'Off'],[1,'Recorded drive'],[2,'30 min test']]],
+ ['boot_text','Boot screen: title (max 16)','text'],['boot_sub','Boot screen: subtitle','text'],
+ ['ap_pass','BMW-GAUGE network password','text'],['wifi_ssid','Home network / hotspot','text'],['wifi_pass','Home network password','text']];
+function drawSet(){const s=cfg.settings;$('kv').innerHTML=FIELDS.map(([k,t,ty])=>'<label for="f_'+k+'">'+t+'</label>'
+ +(ty==='ecu'?'<select id="f_'+k+'">'+opt(cfg.ecus.map((n,i)=>[String(i),n]),String(s[k]))+'</select>'
+ :Array.isArray(ty)?'<select id="f_'+k+'">'+opt(ty.map(([v,n])=>[String(v),n]),String(s[k]))+'</select>'
+ :ty==='checkbox'?'<input id="f_'+k+'" type="checkbox" role="switch" switch'+(s[k]?' checked':'')+'>'
+ :'<input id="f_'+k+'" type="'+ty+'" step="any" value="'+esc(s[k])+'">')).join('')}
+async function saveSet(){const o={};FIELDS.forEach(([k,,ty])=>{const e=$('f_'+k);o[k]=ty==='checkbox'?e.checked:e.value});
+ const ch=String(o.ecu)!==String(cfg.settings.ecu);
+ if(ch&&!confirm('Switch to '+cfg.ecus[o.ecu]+'? This replaces config.json with its definition (your edits are lost) and the screen list.')){$('f_ecu').value=cfg.settings.ecu;return}
+ const r=await post(o);if(ch&&r.ok){await loadCfg();loadTxt()}$('kmsg').innerHTML=r.ok?'<span class="okc">Saved</span>':'<span class="err">'+esc(r.err)+'</span>'}
+
+async function loadCfg(){cfg=await (await fetch('/api/settings')).json();P=cfg.params;
+ scr=cfg.settings.params.split(',').map(x=>x.trim()).filter(x=>x);$('grid').value=cfg.settings.grid;drawScr();drawSet()}
+(async()=>{
+ fetch('/api/time',{method:'POST',body:Date.now()+','+(-new Date().getTimezoneOffset())}).catch(()=>{});
+ try{await loadCfg()}catch(e){}
+ log('BMW Gauge console. Type help.');poll()})();
+
+</script>
